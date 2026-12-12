@@ -30,6 +30,10 @@ class MessagePublic(BaseModel):
     body: str
     created_at: datetime
     status: str
+    attachment_name: str | None = None
+    attachment_content_type: str | None = None
+    attachment_size: int | None = None
+    attachment_url: str | None = None
 
 
 class DirectConversationCreate(BaseModel):

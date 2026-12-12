@@ -1,6 +1,10 @@
 """REST endpoints for loading conversations and sending saved messages."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_db
@@ -19,6 +23,7 @@ from app.models import (
     ConversationMember,
     Contact,
     Message,
+    MessageAttachment,
     MessageReceipt,
     User,
     UserPreference,
@@ -33,6 +38,18 @@ from app.realtime import (
 
 
 router = APIRouter(prefix="/conversations", tags=["Conversations"])
+
+UPLOAD_DIRECTORY = Path(__file__).resolve().parents[1] / "uploads"
+MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024
+ALLOWED_ATTACHMENT_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".pdf": "application/pdf",
+    ".txt": "text/plain",
+}
 
 
 def group_member_response(membership: ConversationMember) -> GroupMemberPublic:
@@ -260,6 +277,14 @@ def message_response(message: Message, current_user_id: int) -> MessagePublic:
         body=message.body,
         created_at=message.created_at,
         status=message_status,
+        attachment_name=message.attachment.file_name if message.attachment else None,
+        attachment_content_type=message.attachment.content_type if message.attachment else None,
+        attachment_size=message.attachment.file_size if message.attachment else None,
+        attachment_url=(
+            f"/conversations/{message.conversation_id}/messages/{message.id}/attachment"
+            if message.attachment
+            else None
+        ),
     )
 
 
@@ -296,6 +321,14 @@ def list_conversations(
             title = other_member.user.display_name if other_member else "Direct chat"
             avatar_url = other_member.user.avatar_url if other_member else None
 
+        last_message_preview = None
+        if last_message is not None:
+            last_message_preview = last_message.body or (
+                f"📎 {last_message.attachment.file_name}"
+                if last_message.attachment is not None
+                else None
+            )
+
         peer_last_seen_at = None
         if conversation.conversation_type == "direct" and other_member is not None:
             peer_preferences = db.get(UserPreference, other_member.user_id)
@@ -315,7 +348,7 @@ def list_conversations(
                 conversation_type=conversation.conversation_type,
                 title=title,
                 avatar_url=avatar_url,
-                last_message_preview=last_message.body if last_message else None,
+                last_message_preview=last_message_preview,
                 last_message_at=last_message.created_at if last_message else None,
                 last_message_sender_id=last_message.sender_id if last_message else None,
                 unread_count=unread_query.count(),
@@ -423,3 +456,101 @@ async def send_message(
     response = message_response(message, current_user.id)
     delivery_status = await publish_message(db, response.model_dump(mode="json"))
     return response.model_copy(update={"status": delivery_status})
+
+
+@router.post(
+    "/{conversation_id}/attachments",
+    response_model=MessagePublic,
+    status_code=status.HTTP_201_CREATED,
+)
+async def send_attachment(
+    conversation_id: int,
+    file: UploadFile = File(...),
+    caption: str = Form(default=""),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> MessagePublic:
+    """Save a small image or document as a normal, receipt-enabled chat message."""
+    membership = require_member(db, conversation_id, current_user.id)
+    original_name = Path(file.filename or "attachment").name
+    suffix = Path(original_name).suffix.lower()
+    content_type = ALLOWED_ATTACHMENT_TYPES.get(suffix)
+    if content_type is None:
+        raise HTTPException(status_code=415, detail="Choose a JPG, PNG, GIF, WebP, PDF, or TXT file.")
+
+    contents = await file.read(MAX_ATTACHMENT_SIZE + 1)
+    if not contents:
+        raise HTTPException(status_code=400, detail="The selected file is empty.")
+    if len(contents) > MAX_ATTACHMENT_SIZE:
+        raise HTTPException(status_code=413, detail="Attachments must be 10 MB or smaller.")
+
+    safe_name = original_name[:255]
+    storage_key = f"{uuid4().hex}{suffix}"
+    UPLOAD_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    stored_path = UPLOAD_DIRECTORY / storage_key
+    stored_path.write_bytes(contents)
+
+    try:
+        conversation = membership.conversation
+        message = Message(
+            conversation_id=conversation_id,
+            sender_id=current_user.id,
+            body=caption.strip(),
+        )
+        db.add(message)
+        db.flush()
+        db.add(
+            MessageAttachment(
+                message_id=message.id,
+                storage_key=storage_key,
+                file_name=safe_name,
+                content_type=content_type,
+                file_size=len(contents),
+            )
+        )
+        for member in conversation.members:
+            if member.user_id == current_user.id:
+                member.last_read_message_id = message.id
+            else:
+                db.add(MessageReceipt(message_id=message.id, user_id=member.user_id))
+        conversation.last_message_at = message.created_at
+        db.commit()
+    except Exception:
+        db.rollback()
+        stored_path.unlink(missing_ok=True)
+        raise
+
+    db.refresh(message)
+    response = message_response(message, current_user.id)
+    delivery_status = await publish_message(db, response.model_dump(mode="json"))
+    return response.model_copy(update={"status": delivery_status})
+
+
+@router.get("/{conversation_id}/messages/{message_id}/attachment")
+def get_attachment(
+    conversation_id: int,
+    message_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> FileResponse:
+    """Return an attachment only to a current member of its conversation."""
+    require_member(db, conversation_id, current_user.id)
+    message = (
+        db.query(Message)
+        .filter_by(id=message_id, conversation_id=conversation_id)
+        .first()
+    )
+    if message is None or message.attachment is None:
+        raise HTTPException(status_code=404, detail="Attachment not found.")
+
+    attachment = message.attachment
+    stored_path = UPLOAD_DIRECTORY / attachment.storage_key
+    if not stored_path.is_file():
+        raise HTTPException(status_code=404, detail="Attachment file is missing from storage.")
+    inline_image = attachment.content_type.startswith("image/")
+    return FileResponse(
+        stored_path,
+        media_type=attachment.content_type,
+        filename=None if inline_image else attachment.file_name,
+        content_disposition_type="inline" if inline_image else "attachment",
+    )

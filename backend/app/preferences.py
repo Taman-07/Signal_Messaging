@@ -80,7 +80,11 @@ def read_storage_summary(
     return StorageSummary(
         conversation_count=len(conversation_ids),
         message_count=len(messages),
-        estimated_size_bytes=sum(len(message.body.encode("utf-8")) for message in messages),
+        estimated_size_bytes=sum(
+            len(message.body.encode("utf-8"))
+            + (message.attachment.file_size if message.attachment is not None else 0)
+            for message in messages
+        ),
     )
 
 
@@ -118,6 +122,15 @@ def export_account_data(
                         "sender": message.sender.display_name,
                         "body": message.body,
                         "created_at": message.created_at.isoformat(),
+                        "attachment": (
+                            {
+                                "file_name": message.attachment.file_name,
+                                "content_type": message.attachment.content_type,
+                                "file_size": message.attachment.file_size,
+                            }
+                            if message.attachment is not None
+                            else None
+                        ),
                     }
                     for message in messages
                 ],

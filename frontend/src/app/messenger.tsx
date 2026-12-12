@@ -53,6 +53,10 @@ type ChatMessage = {
   body: string;
   created_at: string;
   status: string;
+  attachment_name?: string | null;
+  attachment_content_type?: string | null;
+  attachment_size?: number | null;
+  attachment_url?: string | null;
 };
 
 type MessengerProps = {
@@ -61,7 +65,7 @@ type MessengerProps = {
   onLogout: () => void;
 };
 
-type IconName = "chat" | "contact" | "group" | "settings" | "search" | "compose" | "phone" | "video" | "account" | "shield" | "bell" | "appearance" | "storage";
+type IconName = "chat" | "contact" | "group" | "settings" | "search" | "compose" | "attachment" | "phone" | "video" | "account" | "shield" | "bell" | "appearance" | "storage";
 type SettingsSection = "account" | "privacy" | "notifications" | "appearance" | "storage";
 
 type UserPreferences = {
@@ -86,6 +90,7 @@ const iconPaths: Record<IconName, string> = {
   settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.8 0l-.2.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2-.1-1.8-3.1.1-.2a1.7 1.7 0 0 0-.4-1.8l-.1-.2V10l.2-.1a1.7 1.7 0 0 0 .7-1.7l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.8 0l.2-.1h3.6l.1.2a1.7 1.7 0 0 0 1.5 1l.2.1 1.8 3.1-.1.2a1.7 1.7 0 0 0 .4 1.8l.1.2v3.6l-.2.1a1.7 1.7 0 0 0-.9 0Z",
   search: "m20 20-4.5-4.5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z",
   compose: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z",
+  attachment: "m21.4 11.1-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5",
   phone: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.8L7.7 9.6a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 1.8-.6l2.8.5a2 2 0 0 1 1.7 2.7Z",
   video: "M15 10l5-3v10l-5-3M3 6h12v12H3z",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
@@ -131,6 +136,7 @@ function PreferenceSwitch({
 
 const API_HOST = typeof window === "undefined" ? "localhost" : window.location.hostname;
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? `http://${API_HOST}:8000`;
+const EMOJI_CHOICES = ["😀", "😂", "🥹", "😍", "😊", "😉", "😎", "😭", "❤️", "💙", "👍", "👎", "🙏", "👏", "🎉", "🔥", "✨", "💯", "🤔", "😴", "🙌", "🥰", "😅", "😮"];
 
 async function apiRequest<T>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown): Promise<T> {
   const options: RequestInit = { method, credentials: "include" };
@@ -178,6 +184,27 @@ function formatLastSeen(value: string | null): string {
     return `Last seen today at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
   }
   return `Last seen ${date.toLocaleDateString([], { month: "short", day: "numeric" })} at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+
+function formatFileSize(value: number | null | undefined): string {
+  if (!value) return "File";
+  return value < 1024 * 1024
+    ? `${Math.max(1, Math.round(value / 1024))} KB`
+    : `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function messagePreview(message: ChatMessage): string {
+  return message.body || (message.attachment_name ? `📎 ${message.attachment_name}` : "Attachment");
+}
+
+function MessageStatusIcon({ status }: { status: string }) {
+  if (status === "pending") {
+    return <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.2 1.5"/></svg>;
+  }
+  if (status === "sent") {
+    return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.1 3L13 4.5"/></svg>;
+  }
+  return <svg viewBox="0 0 22 16" aria-hidden="true"><path d="m1.5 8 3.1 3 6.2-6.5M8.5 8l3.1 3 8-8"/></svg>;
 }
 
 function initials(name: string): string {
@@ -240,10 +267,14 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [sending, setSending] = useState(false);
   const [savingContact, setSavingContact] = useState(false);
   const [savingGroup, setSavingGroup] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const composerInputRef = useRef<HTMLInputElement>(null);
   const conversationsRef = useRef<Conversation[]>([]);
   const preferencesRef = useRef<UserPreferences | null>(preferences);
   const activeConversationIdRef = useRef<number | null>(activeConversationId);
@@ -448,7 +479,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
             && "Notification" in window
             && Notification.permission === "granted") {
             const notification = new Notification(incomingMessage.sender_name, {
-              body: incomingMessage.body,
+              body: messagePreview(incomingMessage),
               tag: `conversation-${incomingMessage.conversation_id}`,
             });
             notification.onclick = () => {
@@ -479,7 +510,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
               .map((conversation) => conversation.id === incomingMessage.conversation_id
                 ? {
                     ...conversation,
-                    last_message_preview: incomingMessage.body,
+                    last_message_preview: messagePreview(incomingMessage),
                     last_message_at: incomingMessage.created_at,
                     last_message_sender_id: incomingMessage.sender_id,
                     unread_count: isConversationVisible
@@ -559,6 +590,8 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   }, []);
 
   useEffect(() => {
+    setSelectedFile(null);
+    setShowEmojiPicker(false);
     if (activeConversationId === null) {
       setMessages([]);
       return;
@@ -623,9 +656,10 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
 
   async function handleSendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (activeConversationId === null || !draft.trim()) return;
+    if (activeConversationId === null || (!draft.trim() && !selectedFile)) return;
 
     const messageBody = draft.trim();
+    const fileToSend = selectedFile;
     const pendingMessageId = -Date.now();
     const pendingMessage: ChatMessage = {
       id: pendingMessageId,
@@ -635,20 +669,43 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       body: messageBody,
       created_at: new Date().toISOString(),
       status: "pending",
+      attachment_name: fileToSend?.name ?? null,
+      attachment_content_type: fileToSend?.type ?? null,
+      attachment_size: fileToSend?.size ?? null,
     };
     setMessages((current) => [...current, pendingMessage]);
     setSending(true);
     setError("");
     try {
-      const sentMessage = await apiRequest<ChatMessage>(
-        `/conversations/${activeConversationId}/messages`,
-        "POST",
-        { body: messageBody },
-      );
+      let sentMessage: ChatMessage;
+      if (fileToSend) {
+        const formData = new FormData();
+        formData.append("file", fileToSend);
+        formData.append("caption", messageBody);
+        const response = await fetch(`${API_URL}/conversations/${activeConversationId}/attachments`, {
+          method: "POST",
+          credentials: "include",
+          body: formData,
+        });
+        const result: unknown = await response.json().catch(() => null);
+        if (!response.ok) {
+          const detail = typeof result === "object" && result !== null && "detail" in result
+            && typeof result.detail === "string" ? result.detail : "Could not upload the attachment.";
+          throw new Error(detail);
+        }
+        sentMessage = result as ChatMessage;
+      } else {
+        sentMessage = await apiRequest<ChatMessage>(
+          `/conversations/${activeConversationId}/messages`,
+          "POST",
+          { body: messageBody },
+        );
+      }
       setMessages((current) => current.map((message) =>
         message.id === pendingMessageId ? sentMessage : message,
       ));
       setDraft("");
+      setSelectedFile(null);
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
       sendLiveEvent({ type: "typing", conversation_id: activeConversationId, is_typing: false });
       setConversations((current) =>
@@ -657,7 +714,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
             conversation.id === activeConversationId
               ? {
                   ...conversation,
-                  last_message_preview: sentMessage.body,
+                  last_message_preview: messagePreview(sentMessage),
                   last_message_at: sentMessage.created_at,
                   last_message_sender_id: sentMessage.sender_id,
                 }
@@ -925,7 +982,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     conversation.title.toLowerCase().includes(groupSearch.toLowerCase()),
   );
   const filteredMessages = messages.filter((message) =>
-    message.body.toLowerCase().includes(messageSearch.toLowerCase()),
+    `${message.body} ${message.attachment_name ?? ""}`.toLowerCase().includes(messageSearch.toLowerCase()),
   );
   const currentTypingNames = Object.values(typingNames);
   const activePeerIsOnline = activeConversation?.peer_user_id != null
@@ -1099,12 +1156,27 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                           <span className="messageSender">{message.sender_name}</span>
                         )}
                         <div className={`messageBubble ${isMine ? "messageBubbleMine" : ""}`}>
-                          <p>{message.body}</p>
+                          {message.attachment_url && message.attachment_content_type?.startsWith("image/") && (
+                            <a className="messageImageLink" href={`${API_URL}${message.attachment_url}`} target="_blank" rel="noreferrer">
+                              <img className="messageImage" src={`${API_URL}${message.attachment_url}`} alt={message.attachment_name ?? "Shared image"} loading="lazy" />
+                            </a>
+                          )}
+                          {message.attachment_url && !message.attachment_content_type?.startsWith("image/") && (
+                            <a className="messageFile" href={`${API_URL}${message.attachment_url}`} target="_blank" rel="noreferrer">
+                              <span className="messageFileIcon" aria-hidden="true">▤</span>
+                              <span><strong>{message.attachment_name}</strong><small>{formatFileSize(message.attachment_size)}</small></span>
+                              <span className="messageFileDownload" aria-hidden="true">↓</span>
+                            </a>
+                          )}
+                          {message.attachment_name && !message.attachment_url && (
+                            <div className="messageFile messageFilePending"><span className="messageFileIcon" aria-hidden="true">▤</span><span><strong>{message.attachment_name}</strong><small>{message.status === "pending" ? "Sending attachment…" : formatFileSize(message.attachment_size)}</small></span></div>
+                          )}
+                          {message.body && <p>{message.body}</p>}
                           <span className="messageMeta">
                             <time>{formatTime(message.created_at)}</time>
                             {isMine && (
                               <span className={`messageTicks ${message.status === "read" ? "messageTicksRead" : ""}`} aria-label={message.status}>
-                                {message.status === "pending" ? "◷" : message.status === "sent" ? "✓" : "✓✓"}
+                                <MessageStatusIcon status={message.status} />
                               </span>
                             )}
                           </span>
@@ -1117,17 +1189,40 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
               )}
             </div>
 
-            <form className="composer" onSubmit={handleSendMessage}>
+            <form className={`composer ${selectedFile ? "composerHasAttachment" : ""}`} onSubmit={handleSendMessage}>
+              {selectedFile && <div className="selectedAttachment"><span>📎 {selectedFile.name} · {formatFileSize(selectedFile.size)}</span><button type="button" aria-label="Remove attachment" onClick={() => setSelectedFile(null)}>×</button></div>}
+              <input
+                ref={fileInputRef}
+                className="hiddenFileInput"
+                type="file"
+                accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt"
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  if (file && file.size > 10 * 1024 * 1024) {
+                    setError("Attachments must be 10 MB or smaller.");
+                    event.target.value = "";
+                    return;
+                  }
+                  setError("");
+                  setSelectedFile(file);
+                  setShowEmojiPicker(false);
+                  event.target.value = "";
+                }}
+                aria-label="Choose an attachment"
+              />
+              {showEmojiPicker && <div className="emojiPicker" role="group" aria-label="Choose an emoji">{EMOJI_CHOICES.map((emoji) => <button key={emoji} type="button" onClick={() => { handleDraftChange(`${draft}${emoji}`); setShowEmojiPicker(false); composerInputRef.current?.focus(); }}>{emoji}</button>)}</div>}
+              <button className={`composerTool ${showEmojiPicker ? "composerToolActive" : ""}`} type="button" aria-label="Choose emoji" aria-expanded={showEmojiPicker} title="Choose emoji" onClick={() => setShowEmojiPicker((open) => !open)}>☺</button>
               <button
                 className="composerAttach"
                 type="button"
                 aria-label="Add attachment"
-                title="Attachments coming soon"
-                onClick={() => setNotice("Attachments are coming soon.")}
+                title="Attach an image or file (up to 10 MB)"
+                onClick={() => fileInputRef.current?.click()}
               >
-                +
+                <AppIcon name="attachment" size={19} />
               </button>
               <input
+                ref={composerInputRef}
                 value={draft}
                 onChange={(event) => handleDraftChange(event.target.value)}
                 placeholder="Write a message"
@@ -1135,7 +1230,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                 maxLength={5000}
                 disabled={sending}
               />
-              <button className="sendButton" type="submit" disabled={sending || !draft.trim()} aria-label="Send message">
+              <button className="sendButton" type="submit" disabled={sending || (!draft.trim() && !selectedFile)} aria-label="Send message">
                 {sending ? "…" : "↑"}
               </button>
             </form>

@@ -801,6 +801,16 @@ h1 {
   white-space: pre-wrap;
 }
 
+.messageImageLink { display: block; overflow: hidden; margin-bottom: 4px; border-radius: 10px; }
+.messageImage { display: block; width: 100%; max-width: 330px; max-height: 270px; object-fit: cover; }
+.messageFile { display: flex; min-width: 190px; max-width: 290px; align-items: center; gap: 10px; padding: 10px; margin-bottom: 4px; border: 1px solid #dce6f3; border-radius: 11px; color: #24466e; text-decoration: none; }
+.messageFileIcon { display: grid; width: 35px; height: 35px; flex: 0 0 35px; place-items: center; border-radius: 10px; background: #eaf2ff; color: #176fe3; font-size: 19px; }
+.messageFile > span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
+.messageFile strong { overflow: hidden; max-width: 190px; color: #263a57; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.messageFile small { color: #77869b; font-size: 10px; }
+.messageFileDownload { margin-left: auto; color: #176fe3; }
+.messageBubbleMine .messageFile { border-color: #a9c4ff; }
+
 .messageMeta {
   display: flex;
   align-items: center;
@@ -813,17 +823,21 @@ h1 {
 
 .messageTicks {
   color: #9aa7b5;
-  font-size: 9px;
-  letter-spacing: -2px;
+  display: inline-flex;
+  width: 17px;
+  height: 13px;
+  align-items: center;
+  justify-content: center;
 }
+
+.messageTicks svg { width: 16px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .messageTicksRead {
   color: #3977eb;
 }
 .messageTicks[aria-label="pending"] {
   color: #7f8da4;
-  font-size: 12px;
-  letter-spacing: 0;
+  width: 14px;
 }
 
 .emptyChatState {
@@ -857,6 +871,7 @@ h1 {
 }
 
 .composer {
+  position: relative;
   z-index: 1;
   display: flex;
   min-height: 76px;
@@ -876,6 +891,17 @@ h1 {
   color: #8491a0;
   font-size: 22px;
 }
+
+.composerTool { display: grid; width: 35px; height: 35px; flex: 0 0 35px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #52647d; cursor: pointer; font-size: 24px; line-height: 1; }
+.composerTool:hover, .composerToolActive { background: #edf4ff; color: #176fe3; }
+.hiddenFileInput { display: none; }
+.composerHasAttachment { padding-top: 48px; }
+.selectedAttachment { position: absolute; top: 8px; left: max(70px, calc((100% - 760px) / 2)); display: flex; max-width: 70%; align-items: center; gap: 8px; color: #52647d; font-size: 11px; }
+.selectedAttachment span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selectedAttachment button { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #edf2f8; color: #52647d; cursor: pointer; font-size: 17px; }
+.emojiPicker { position: absolute; bottom: calc(100% + 7px); left: max(14px, calc((100% - 760px) / 2)); z-index: 5; display: grid; width: min(290px, calc(100vw - 40px)); grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 10px; border: 1px solid #dce5f1; border-radius: 15px; background: #fff; box-shadow: 0 10px 32px #17294524; }
+.emojiPicker button { display: grid; width: 38px; height: 38px; place-items: center; border: 0; border-radius: 10px; background: transparent; cursor: pointer; font-size: 22px; }
+.emojiPicker button:hover { background: #edf4ff; }
 
 .composer input {
   width: 100%;
@@ -1327,6 +1353,12 @@ body { background: #fff; }
 .themeDark .messageBubble { border-color: #34445d; background: #1a2940; }
 .themeDark .messageBubble p, .themeDark .detailCard > strong, .themeDark .preferenceSwitch strong { color: #edf3fb; }
 .themeDark .messageBubbleMine { border-color: #2479c9; background: #18568c; }
+.themeDark .messageFile { border-color: #34445d; color: #e8eef7; }
+.themeDark .messageFile strong { color: #edf3fb; }
+.themeDark .messageFileIcon { background: #203956; }
+.themeDark .emojiPicker { border-color: #34445d; background: #172235; }
+.themeDark .emojiPicker button:hover { background: #203956; }
+.themeDark .selectedAttachment, .themeDark .composerTool { color: #b7c5d9; }
 .themeDark .composer input { border-color: #34445d; }
 .themeDark .settingsDescription, .themeDark .preferenceSwitch small, .themeDark .detailCard > span, .themeDark .storageStat span { color: #a4b2c7; }
 @media (max-width: 560px) {
@@ -1386,4 +1418,8 @@ body { background: #fff; }
   .groupDetailsModal { padding: 17px; }
   .groupMemberRow { gap: 7px; }
   .removeMemberButton { padding: 6px 8px; }
+  .composer { gap: 5px; padding-right: 10px; padding-left: 10px; }
+  .composerTool, .composerAttach { width: 31px; height: 31px; flex-basis: 31px; }
+  .selectedAttachment { left: 12px; max-width: calc(100% - 24px); }
+  .emojiPicker { left: 8px; }
 }

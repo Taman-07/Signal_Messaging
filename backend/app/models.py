@@ -161,6 +161,23 @@ class Message(Base):
         back_populates="message",
         cascade="all, delete-orphan",
     )
+    attachment: Mapped[MessageAttachment | None] = relationship(
+        back_populates="message",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+
+class MessageAttachment(Base):
+    __tablename__ = "message_attachments"
+
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id"), primary_key=True)
+    storage_key: Mapped[str] = mapped_column(String(80), unique=True)
+    file_name: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    file_size: Mapped[int]
+
+    message: Mapped[Message] = relationship(back_populates="attachment")
 
 
 class MessageReceipt(Base):
