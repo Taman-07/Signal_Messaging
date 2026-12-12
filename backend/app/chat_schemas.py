@@ -13,9 +13,21 @@ class ConversationSummary(BaseModel):
     last_message_preview: str | None
     last_message_at: datetime | None
     last_message_sender_id: int | None
+    last_message_status: str | None = None
     unread_count: int
     peer_user_id: int | None = None
     peer_last_seen_at: datetime | None = None
+
+
+class MessageSearchHit(BaseModel):
+    message_id: int
+    conversation_id: int
+    conversation_title: str
+    conversation_type: str
+    avatar_url: str | None
+    sender_name: str
+    body: str
+    created_at: datetime
 
 
 class MessageCreate(BaseModel):

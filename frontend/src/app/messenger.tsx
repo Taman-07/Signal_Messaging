@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 type User = {
   id: number;
@@ -40,9 +40,21 @@ type Conversation = {
   last_message_preview: string | null;
   last_message_at: string | null;
   last_message_sender_id: number | null;
+  last_message_status?: string | null;
   unread_count: number;
   peer_user_id: number | null;
   peer_last_seen_at: string | null;
+};
+
+type MessageSearchHit = {
+  message_id: number;
+  conversation_id: number;
+  conversation_title: string;
+  conversation_type: string;
+  avatar_url: string | null;
+  sender_name: string;
+  body: string;
+  created_at: string;
 };
 
 type ChatMessage = {
@@ -73,6 +85,7 @@ type IconName =
   | "settings"
   | "general"
   | "search"
+  | "filter"
   | "compose"
   | "attachment"
   | "phone"
@@ -114,6 +127,7 @@ const iconPaths: Record<IconName, string> = {
   settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z",
   general: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z",
   search: "m20 20-4.5-4.5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z",
+  filter: "M4 6h16M7 12h10M10 18h4",
   compose: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z",
   attachment: "m21.4 11.1-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5",
   phone: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.8L7.7 9.6a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 1.8-.6l2.8.5a2 2 0 0 1 1.7 2.7Z",
@@ -242,14 +256,66 @@ function messagePreview(message: ChatMessage): string {
   return message.body || (message.attachment_name ? `📎 ${message.attachment_name}` : "Attachment");
 }
 
-function MessageStatusIcon({ status }: { status: string }) {
+function resolveDeliveryStatus(status: string | null | undefined, networkIssue: boolean): "pending" | "sent" | "delivered" | "read" {
+  const normalized = status === "read" || status === "delivered" || status === "sent" ? status : "pending";
+  if (normalized === "pending") return "pending";
+  if (networkIssue && normalized !== "read") return "pending";
+  return normalized;
+}
+
+function MessageStatusIcon({ status }: { status: "pending" | "sent" | "delivered" | "read" }) {
+  const maskId = useId();
   if (status === "pending") {
-    return <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.2 1.5"/></svg>;
+    return (
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M10 5.8V10l2.7 1.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
   }
   if (status === "sent") {
-    return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.1 3L13 4.5"/></svg>;
+    return (
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" strokeWidth="1.65" />
+        <path d="m6.7 10.2 2.1 2.1 4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
   }
-  return <svg viewBox="0 0 22 16" aria-hidden="true"><path d="m1.5 8 3.1 3 6.2-6.5M8.5 8l3.1 3 8-8"/></svg>;
+  if (status === "delivered") {
+    return (
+      <svg className="statusIconDouble" viewBox="0 0 26 20" aria-hidden="true">
+        <defs>
+          <mask id={maskId}>
+            <rect width="26" height="20" fill="white" />
+            <circle cx="16.2" cy="10" r="7.4" fill="black" />
+          </mask>
+        </defs>
+        <g mask={`url(#${maskId})`}>
+          <circle cx="9.2" cy="10" r="6.3" fill="none" stroke="currentColor" strokeWidth="1.65" />
+          <path d="m6.4 10.2 1.8 1.8 3.8-3.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <circle cx="16.2" cy="10" r="6.3" fill="none" stroke="currentColor" strokeWidth="1.65" />
+        <path d="m13.4 10.2 1.8 1.8 3.9-3.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="statusIconDouble" viewBox="0 0 26 20" aria-hidden="true">
+      <defs>
+        <mask id={`${maskId}-read`}>
+          <rect width="26" height="20" fill="white" />
+          <circle cx="16.2" cy="10" r="7.7" fill="black" />
+          <path d="m6.4 10.2 1.8 1.8 3.8-3.8" fill="none" stroke="black" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </mask>
+        <mask id={`${maskId}-read-front`}>
+          <rect width="26" height="20" fill="white" />
+          <path d="m13.3 10.2 1.9 1.9 4-4" fill="none" stroke="black" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </mask>
+      </defs>
+      <circle cx="9.2" cy="10" r="6.8" fill="currentColor" stroke="none" mask={`url(#${maskId}-read)`} />
+      <circle cx="16.2" cy="10" r="6.8" fill="currentColor" stroke="none" mask={`url(#${maskId}-read-front)`} />
+    </svg>
+  );
 }
 
 function initials(name: string): string {
@@ -261,12 +327,27 @@ function initials(name: string): string {
     .join("");
 }
 
-function Avatar({ name, url }: { name: string; url: string | null }) {
-  if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img className="avatar" src={url} alt="" />;
+function avatarToneClass(name: string): string {
+  let hash = 0;
+  const normalized = name.trim().toLowerCase();
+  for (let index = 0; index < normalized.length; index += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(index)) % 8;
   }
-  return <div className="avatar avatarFallback" aria-hidden="true">{initials(name)}</div>;
+  return `avatarTone${hash}`;
+}
+
+function Avatar({ name, url }: { name: string; url: string | null }) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [url]);
+
+  if (url && !imageFailed) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="avatar" src={url} alt="" onError={() => setImageFailed(true)} />;
+  }
+  return <div className={`avatar avatarFallback ${avatarToneClass(name)}`} aria-hidden="true">{initials(name)}</div>;
 }
 
 export default function Messenger({ user, onUserUpdate, onLogout }: MessengerProps) {
@@ -288,9 +369,17 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [onlineUserIds, setOnlineUserIds] = useState<number[]>([]);
   const [typingNames, setTypingNames] = useState<Record<number, string>>({});
   const [liveConnected, setLiveConnected] = useState(false);
+  const [browserOnline, setBrowserOnline] = useState(true);
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messagesByConversationId, setMessagesByConversationId] = useState<Record<number, ChatMessage[]>>({});
   const [search, setSearch] = useState("");
+  const [unreadOnlyFilter, setUnreadOnlyFilter] = useState(false);
+  const [showChatsMenu, setShowChatsMenu] = useState(false);
+  const [remoteSearchHits, setRemoteSearchHits] = useState<MessageSearchHit[]>([]);
+  const [searchingMessages, setSearchingMessages] = useState(false);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null);
+  const [pendingScrollMessageId, setPendingScrollMessageId] = useState<number | null>(null);
   const [contactSearch, setContactSearch] = useState("");
   const [groupSearch, setGroupSearch] = useState("");
   const [messageSearch, setMessageSearch] = useState("");
@@ -330,6 +419,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const socketRef = useRef<WebSocket | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const composerInputRef = useRef<HTMLInputElement>(null);
+  const chatSearchInputRef = useRef<HTMLInputElement>(null);
   const conversationsRef = useRef<Conversation[]>([]);
   const preferencesRef = useRef<UserPreferences | null>(preferences);
   const activeConversationIdRef = useRef<number | null>(activeConversationId);
@@ -337,6 +427,66 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const mobileChatOpenRef = useRef(mobileChatOpen);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingNameTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    const updateOnlineStatus = () => {
+      setBrowserOnline(window.navigator.onLine);
+    };
+    updateOnlineStatus();
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setActivePage("chats");
+        setMobileChatOpen(false);
+        setTimeout(() => chatSearchInputRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("online", updateOnlineStatus);
+      window.removeEventListener("offline", updateOnlineStatus);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed) {
+      setRemoteSearchHits([]);
+      setSearchingMessages(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingMessages(true);
+    const timer = setTimeout(() => {
+      void apiRequest<MessageSearchHit[]>(`/conversations/search?q=${encodeURIComponent(trimmed)}`, "GET")
+        .then((hits) => {
+          if (!cancelled) {
+            setRemoteSearchHits(hits);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setRemoteSearchHits([]);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setSearchingMessages(false);
+          }
+        });
+    }, 160);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search]);
 
   useEffect(() => {
     let cancelled = false;
@@ -551,20 +701,59 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
             });
           }
         } else if (event.type === "read_receipt" && event.conversation_id !== undefined) {
+          const readConversationId = event.conversation_id;
           const readIds = new Set(event.message_ids ?? []);
           setMessages((current) => current.map((message) =>
-            message.conversation_id === event.conversation_id
+            message.conversation_id === readConversationId
               && message.sender_id === user.id
               && readIds.has(message.id)
               ? { ...message, status: "read" }
               : message,
           ));
+          setMessagesByConversationId((current) => {
+            const existing = current[readConversationId];
+            if (!existing) return current;
+            return {
+              ...current,
+              [readConversationId]: existing.map((message) =>
+                message.sender_id === user.id && readIds.has(message.id)
+                  ? { ...message, status: "read" }
+                  : message,
+              ),
+            };
+          });
+          setConversations((current) => current.map((conversation) =>
+            conversation.id === readConversationId && conversation.last_message_sender_id === user.id
+              ? { ...conversation, last_message_status: "read" }
+              : conversation,
+          ));
         } else if (event.type === "delivery_receipt" && event.message_id !== undefined && event.status) {
+          const deliveredStatus = event.status;
+          const deliveredMessageId = event.message_id;
           setMessages((current) => current.map((message) =>
-            message.id === event.message_id
-              ? { ...message, status: event.status as string }
+            message.id === deliveredMessageId
+              ? { ...message, status: deliveredStatus }
               : message,
           ));
+          setMessagesByConversationId((current) => {
+            const next = { ...current };
+            for (const key of Object.keys(next)) {
+              const cid = Number(key);
+              next[cid] = next[cid].map((message) =>
+                message.id === deliveredMessageId ? { ...message, status: deliveredStatus } : message,
+              );
+            }
+            return next;
+          });
+          if (event.conversation_id !== undefined) {
+            setConversations((current) => current.map((conversation) =>
+              conversation.id === event.conversation_id
+                && conversation.last_message_sender_id === user.id
+                && conversation.last_message_status !== "read"
+                ? { ...conversation, last_message_status: deliveredStatus }
+                : conversation,
+            ));
+          }
         } else if (event.type === "message" && event.message) {
           const incomingMessage = event.message;
           const isConversationVisible = activePageRef.current === "chats"
@@ -619,6 +808,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                     last_message_preview: messagePreview(incomingMessage),
                     last_message_at: incomingMessage.created_at,
                     last_message_sender_id: incomingMessage.sender_id,
+                    last_message_status: incomingMessage.status,
                     unread_count: isConversationVisible
                       || incomingMessage.sender_id === user.id
                       ? 0
@@ -637,6 +827,11 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                 setError(requestError instanceof Error ? requestError.message : "Could not refresh chats.");
               });
           }
+          setMessagesByConversationId((current) => {
+            const existing = current[incomingMessage.conversation_id] ?? [];
+            if (existing.some((message) => message.id === incomingMessage.id)) return current;
+            return { ...current, [incomingMessage.conversation_id]: [...existing, incomingMessage] };
+          });
           if (incomingMessage.conversation_id === activeConversationIdRef.current) {
             setMessages((current) => current.some((message) => message.id === incomingMessage.id)
               ? current
@@ -646,7 +841,13 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
               void apiRequest<ChatMessage[]>(
                 `/conversations/${incomingMessage.conversation_id}/messages`,
                 "GET",
-              ).then(setMessages).catch((requestError) => {
+              ).then((updatedMessages) => {
+                setMessages(updatedMessages);
+                setMessagesByConversationId((current) => ({
+                  ...current,
+                  [incomingMessage.conversation_id]: updatedMessages,
+                }));
+              }).catch((requestError) => {
                 setError(requestError instanceof Error ? requestError.message : "Could not mark the message as read.");
               });
             }
@@ -702,21 +903,31 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       setMessages([]);
       return;
     }
+    const conversationId = activeConversationId;
     let cancelled = false;
 
     async function loadMessages() {
       setLoadingMessages(true);
       try {
         const result = await apiRequest<ChatMessage[]>(
-          `/conversations/${activeConversationId}/messages`,
+          `/conversations/${conversationId}/messages`,
           "GET",
         );
         if (!cancelled) {
           setMessages(result);
+          setMessagesByConversationId((current) => ({
+            ...current,
+            [conversationId]: result,
+          }));
+          const latestMessage = result[result.length - 1];
           setConversations((current) =>
             current.map((conversation) =>
-              conversation.id === activeConversationId
-                ? { ...conversation, unread_count: 0 }
+              conversation.id === conversationId
+                ? {
+                    ...conversation,
+                    unread_count: 0,
+                    last_message_status: latestMessage ? latestMessage.status : conversation.last_message_status,
+                  }
                 : conversation,
             ),
           );
@@ -737,8 +948,19 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   }, [activeConversationId]);
 
   useEffect(() => {
+    if (pendingScrollMessageId !== null) {
+      const targetElement = document.querySelector(`[data-message-id="${pendingScrollMessageId}"]`);
+      if (targetElement) {
+        targetElement.scrollIntoView({ behavior: "smooth", block: "center" });
+        setHighlightedMessageId(pendingScrollMessageId);
+        setPendingScrollMessageId(null);
+        const timer = setTimeout(() => setHighlightedMessageId(null), 2200);
+        return () => clearTimeout(timer);
+      }
+      return;
+    }
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages]);
+  }, [messages, pendingScrollMessageId]);
 
   function sendLiveEvent(event: Record<string, unknown>) {
     if (socketRef.current?.readyState === WebSocket.OPEN) {
@@ -810,6 +1032,13 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       setMessages((current) => current.map((message) =>
         message.id === pendingMessageId ? sentMessage : message,
       ));
+      setMessagesByConversationId((current) => ({
+        ...current,
+        [activeConversationId]: [
+          ...(current[activeConversationId] ?? []).filter((message) => message.id !== pendingMessageId),
+          sentMessage,
+        ],
+      }));
       setDraft("");
       setSelectedFile(null);
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
@@ -823,6 +1052,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                   last_message_preview: messagePreview(sentMessage),
                   last_message_at: sentMessage.created_at,
                   last_message_sender_id: sentMessage.sender_id,
+                  last_message_status: sentMessage.status,
                 }
               : conversation,
           )
@@ -1170,14 +1400,54 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     }
   }
 
+  const networkIssue = !browserOnline || !liveConnected;
   const activeConversation = conversations.find(
     (conversation) => conversation.id === activeConversationId,
   );
+  const trimmedChatSearch = search.trim().toLowerCase();
+  const localMessageHits: MessageSearchHit[] = trimmedChatSearch
+    ? conversations.flatMap((conversation) => {
+        const cachedMessages = messagesByConversationId[conversation.id] ?? [];
+        return cachedMessages
+          .filter((message) =>
+            `${message.body} ${message.attachment_name ?? ""}`.toLowerCase().includes(trimmedChatSearch),
+          )
+          .map((message) => ({
+            message_id: message.id,
+            conversation_id: conversation.id,
+            conversation_title: conversation.title,
+            conversation_type: conversation.conversation_type,
+            avatar_url: conversation.avatar_url,
+            sender_name: message.sender_name,
+            body: messagePreview(message),
+            created_at: message.created_at,
+          }));
+      })
+    : [];
+  const mergedSearchHits: MessageSearchHit[] = (() => {
+    if (!trimmedChatSearch) return [];
+    const seen = new Set<number>();
+    const combined: MessageSearchHit[] = [];
+    for (const hit of [...remoteSearchHits, ...localMessageHits]) {
+      if (unreadOnlyFilter) {
+        const conv = conversations.find((item) => item.id === hit.conversation_id);
+        if (!conv || conv.unread_count === 0) continue;
+      }
+      if (!seen.has(hit.message_id)) {
+        seen.add(hit.message_id);
+        combined.push(hit);
+      }
+    }
+    return combined.sort((a, b) => parseServerTime(b.created_at) - parseServerTime(a.created_at));
+  })();
+  const matchedConversationIdsFromMessages = new Set(mergedSearchHits.map((hit) => hit.conversation_id));
   const filteredConversations = conversations.filter((conversation) => {
-    const query = search.toLowerCase();
+    if (unreadOnlyFilter && conversation.unread_count === 0) return false;
+    if (!trimmedChatSearch) return true;
     return (
-      conversation.title.toLowerCase().includes(query) ||
-      (conversation.last_message_preview ?? "").toLowerCase().includes(query)
+      conversation.title.toLowerCase().includes(trimmedChatSearch) ||
+      (conversation.last_message_preview ?? "").toLowerCase().includes(trimmedChatSearch) ||
+      matchedConversationIdsFromMessages.has(conversation.id)
     );
   });
   const filteredContacts = contacts.filter((contact) => {
@@ -1286,68 +1556,181 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
 
       {activePage === "chats" && <>
       <aside className={`conversationPanel ${mobileChatOpen ? "conversationPanelHidden" : ""}`}>
-        <header className="conversationPanelHeader">
-          <div>
-            <p className="panelEyebrow">PRIVATE MESSAGING</p>
-            <h1>Chats</h1>
+        <header className="conversationPanelHeader signalChatsHeader">
+          <h1>Chats</h1>
+          <div className="chatsHeaderActions">
+            <button
+              className="composeButton"
+              type="button"
+              title="New message"
+              aria-label="New message"
+              onClick={() => {
+                setShowChatsMenu(false);
+                setActivePage("contacts");
+              }}
+            >
+              <AppIcon name="compose" size={19} />
+            </button>
+            <div className="chatsMenuWrap">
+              <button
+                className="composeButton"
+                type="button"
+                title="More options"
+                aria-label="More options"
+                aria-expanded={showChatsMenu}
+                onClick={() => setShowChatsMenu((open) => !open)}
+              >
+                <AppIcon name="more" size={19} />
+              </button>
+              {showChatsMenu && (
+                <div className="chatsHeaderMenu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowChatsMenu(false);
+                      setActivePage("contacts");
+                    }}
+                  >
+                    New chat
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowChatsMenu(false);
+                      setShowGroupModal(true);
+                    }}
+                  >
+                    New group
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-          <button className="composeButton" type="button" title="New message" aria-label="New message" onClick={() => setActivePage("contacts")}>
-            <AppIcon name="compose" size={19} />
-          </button>
         </header>
 
-        <label className="searchBox">
-          <span aria-hidden="true"><AppIcon name="search" size={17} /></span>
-          <input
-            type="search"
-            placeholder="Search conversations"
-            aria-label="Search conversations"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <kbd>⌘ K</kbd>
-        </label>
-
-        <div className="listSectionLabel">
-          <span>RECENT</span>
-          <button type="button" onClick={() => setNotice("Unread filter is coming soon.")}>Filter</button>
+        <div className="chatsSearchRow">
+          <label className="searchBox">
+            <span aria-hidden="true"><AppIcon name="search" size={16} /></span>
+            <input
+              ref={chatSearchInputRef}
+              type="search"
+              placeholder="Search"
+              aria-label="Search conversations and messages"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            {search && (
+              <button
+                className="searchClearButton"
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+              >
+                ×
+              </button>
+            )}
+          </label>
+          <button
+            className={`filterIconButton ${unreadOnlyFilter ? "filterIconButtonActive" : ""}`}
+            type="button"
+            title={unreadOnlyFilter ? "Showing unread chats · Click to show all" : "Filter unread chats"}
+            aria-label="Filter unread chats"
+            aria-pressed={unreadOnlyFilter}
+            onClick={() => setUnreadOnlyFilter((active) => !active)}
+          >
+            <AppIcon name="filter" size={17} />
+          </button>
         </div>
 
         <div className="conversationList">
           {loadingConversations && <p className="listMessage">Loading your chats…</p>}
-          {!loadingConversations && filteredConversations.length === 0 && (
-            <p className="listMessage">{search ? "No matches found." : "No conversations yet."}</p>
+          {!loadingConversations && filteredConversations.length === 0 && mergedSearchHits.length === 0 && !searchingMessages && (
+            <p className="listMessage">
+              {trimmedChatSearch
+                ? "No chats or messages match that search."
+                : unreadOnlyFilter
+                  ? "No unread conversations."
+                  : "No conversations yet."}
+            </p>
           )}
-          {filteredConversations.map((conversation) => (
-            <button
-              className={`conversationRow ${conversation.id === activeConversationId ? "conversationRowActive" : ""}`}
-              key={conversation.id}
-              type="button"
-              onClick={() => {
-                setActiveConversationId(conversation.id);
-                setMobileChatOpen(true);
-                setNotice("");
-                setError("");
-              }}
-            >
-              <Avatar name={conversation.title} url={conversation.avatar_url} />
-              <span className="conversationRowText">
-                <span className="conversationRowTop">
-                  <strong>{conversation.title}</strong>
-                  <time>{formatTime(conversation.last_message_at)}</time>
+          {filteredConversations.map((conversation) => {
+            const isLastMine = conversation.last_message_sender_id === user.id;
+            const rowStatus = resolveDeliveryStatus(conversation.last_message_status, networkIssue);
+            return (
+              <button
+                className={`conversationRow ${conversation.id === activeConversationId ? "conversationRowActive" : ""}`}
+                key={conversation.id}
+                type="button"
+                onClick={() => {
+                  setActiveConversationId(conversation.id);
+                  setMobileChatOpen(true);
+                  setNotice("");
+                  setError("");
+                }}
+              >
+                <Avatar name={conversation.title} url={conversation.avatar_url} />
+                <span className="conversationRowText">
+                  <span className="conversationRowTop">
+                    <strong>{conversation.title}</strong>
+                    <time>{formatTime(conversation.last_message_at)}</time>
+                  </span>
+                  <span className="conversationRowBottom">
+                    <span className="conversationPreview">
+                      {conversation.conversation_type === "group" && <span className="groupTag">GROUP</span>}
+                      {conversation.last_message_preview ?? "Start a conversation"}
+                    </span>
+                    {conversation.unread_count > 0 ? (
+                      <span className="unreadBadge">{conversation.unread_count}</span>
+                    ) : isLastMine && conversation.last_message_preview ? (
+                      <span
+                        className={`conversationRowStatus ${rowStatus === "read" ? "messageTicksRead" : ""}`}
+                        aria-label={rowStatus}
+                      >
+                        <MessageStatusIcon status={rowStatus} />
+                      </span>
+                    ) : null}
+                  </span>
                 </span>
-                <span className="conversationPreview">
-                  {conversation.conversation_type === "group" && <span className="groupTag">GROUP</span>}
-                  {conversation.last_message_preview ?? "Start a conversation"}
-                </span>
-              </span>
-              {conversation.unread_count > 0 && (
-                <span className="unreadBadge">{conversation.unread_count}</span>
-              )}
-            </button>
-          ))}
+              </button>
+            );
+          })}
+
+          {trimmedChatSearch && (searchingMessages || mergedSearchHits.length > 0) && (
+            <div className="messageSearchResultsSection">
+              <div className="messageSearchResultsHeading">
+                <span>Messages</span>
+                {searchingMessages && <small>Searching…</small>}
+              </div>
+              {mergedSearchHits.map((hit) => (
+                <button
+                  className="messageSearchHitRow"
+                  key={`hit-${hit.message_id}`}
+                  type="button"
+                  onClick={() => {
+                    setActiveConversationId(hit.conversation_id);
+                    setPendingScrollMessageId(hit.message_id);
+                    setMobileChatOpen(true);
+                    setNotice("");
+                    setError("");
+                  }}
+                >
+                  <Avatar name={hit.conversation_title} url={hit.avatar_url} />
+                  <span className="conversationRowText">
+                    <span className="conversationRowTop">
+                      <strong>{hit.conversation_title}</strong>
+                      <time>{formatTime(hit.created_at)}</time>
+                    </span>
+                    <span className="conversationPreview">
+                      {hit.sender_name}: {hit.body}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        <div className="sidebarFooter">Messages are stored in this assignment’s demo database.</div>
       </aside>
 
       <div
@@ -1495,8 +1878,13 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                   {filteredMessages.map((message) => {
                     const isMine = message.sender_id === user.id;
                     const emojiOnly = isEmojiOnlyMessage(message);
+                    const effectiveStatus = resolveDeliveryStatus(message.status, networkIssue);
                     return (
-                      <div className={`messageLine ${isMine ? "messageLineMine" : ""}`} key={message.id}>
+                      <div
+                        className={`messageLine ${isMine ? "messageLineMine" : ""} ${highlightedMessageId === message.id ? "messageLineHighlighted" : ""}`}
+                        key={message.id}
+                        data-message-id={message.id}
+                      >
                         {!isMine && activeConversation.conversation_type === "group" && (
                           <span className="messageSender">{message.sender_name}</span>
                         )}
@@ -1520,8 +1908,8 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                           <span className="messageMeta">
                             <time>{formatTime(message.created_at)}</time>
                             {isMine && (
-                              <span className={`messageTicks ${message.status === "read" ? "messageTicksRead" : ""}`} aria-label={message.status}>
-                                <MessageStatusIcon status={message.status} />
+                              <span className={`messageTicks ${effectiveStatus === "read" ? "messageTicksRead" : ""}`} aria-label={effectiveStatus}>
+                                <MessageStatusIcon status={effectiveStatus} />
                               </span>
                             )}
                           </span>
@@ -1878,7 +2266,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                   onError={() => setProfileAvatarFailed(true)}
                 />
               ) : (
-                <div className="avatar avatarFallback profilePreviewAvatar" aria-hidden="true">
+                <div className={`avatar avatarFallback profilePreviewAvatar ${avatarToneClass(profileDisplayName || user.display_name)}`} aria-hidden="true">
                   {initials(profileDisplayName || user.display_name)}
                 </div>
               )}

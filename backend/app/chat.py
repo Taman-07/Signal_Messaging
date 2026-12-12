@@ -3,8 +3,9 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_db
@@ -17,6 +18,7 @@ from app.chat_schemas import (
     GroupConversationCreate,
     MessageCreate,
     MessagePublic,
+    MessageSearchHit,
 )
 from app.models import (
     Conversation,
@@ -322,12 +324,14 @@ def list_conversations(
             avatar_url = other_member.user.avatar_url if other_member else None
 
         last_message_preview = None
+        last_message_status = None
         if last_message is not None:
             last_message_preview = last_message.body or (
                 f"📎 {last_message.attachment.file_name}"
                 if last_message.attachment is not None
                 else None
             )
+            last_message_status = message_response(last_message, current_user.id).status
 
         peer_last_seen_at = None
         if conversation.conversation_type == "direct" and other_member is not None:
@@ -351,6 +355,7 @@ def list_conversations(
                 last_message_preview=last_message_preview,
                 last_message_at=last_message.created_at if last_message else None,
                 last_message_sender_id=last_message.sender_id if last_message else None,
+                last_message_status=last_message_status,
                 unread_count=unread_query.count(),
                 peer_user_id=(
                     other_member.user_id
@@ -366,6 +371,79 @@ def list_conversations(
         reverse=True,
     )
     return summaries
+
+
+@router.get("/search", response_model=list[MessageSearchHit])
+def search_messages(
+    q: str = Query(min_length=1, max_length=120),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[MessageSearchHit]:
+    """Search messages across all conversations this user belongs to."""
+    query_text = q.strip()
+    if not query_text:
+        return []
+
+    memberships = (
+        db.query(ConversationMember)
+        .filter_by(user_id=current_user.id)
+        .all()
+    )
+    if not memberships:
+        return []
+
+    conversation_meta: dict[int, tuple[str, str, str | None]] = {}
+    for membership in memberships:
+        conversation = membership.conversation
+        if conversation.conversation_type == "group":
+            title = conversation.name or "Unnamed group"
+            avatar_url = conversation.avatar_url
+        else:
+            other_member = next(
+                (member for member in conversation.members if member.user_id != current_user.id),
+                None,
+            )
+            title = other_member.user.display_name if other_member else "Direct chat"
+            avatar_url = other_member.user.avatar_url if other_member else None
+        conversation_meta[conversation.id] = (title, conversation.conversation_type, avatar_url)
+
+    pattern = f"%{query_text}%"
+    matching_messages = (
+        db.query(Message)
+        .outerjoin(MessageAttachment)
+        .filter(
+            Message.conversation_id.in_(list(conversation_meta.keys())),
+            or_(
+                Message.body.ilike(pattern),
+                MessageAttachment.file_name.ilike(pattern),
+            ),
+        )
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(30)
+        .all()
+    )
+
+    results: list[MessageSearchHit] = []
+    for message in matching_messages:
+        title, conversation_type, avatar_url = conversation_meta[message.conversation_id]
+        snippet = message.body or (
+            f"📎 {message.attachment.file_name}"
+            if message.attachment is not None
+            else ""
+        )
+        results.append(
+            MessageSearchHit(
+                message_id=message.id,
+                conversation_id=message.conversation_id,
+                conversation_title=title,
+                conversation_type=conversation_type,
+                avatar_url=avatar_url,
+                sender_name=message.sender.display_name,
+                body=snippet,
+                created_at=message.created_at,
+            )
+        )
+    return results
 
 
 @router.get("/{conversation_id}/messages", response_model=list[MessagePublic])

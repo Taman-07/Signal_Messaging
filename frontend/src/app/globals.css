@@ -2894,3 +2894,435 @@ body { background: #fff; }
     padding: 16px 16px 24px;
   }
 }
+
+/* Unified typography style and scale matching the Appearance reference */
+body,
+.messengerShell,
+button,
+input,
+textarea {
+  font-family: "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Section & panel headers (17-18px semibold/bold, tight tracking) */
+.conversationPanelHeader h1,
+.pageHeader h1,
+.settingsNavHeader h1,
+.settingsDetailHeader h2,
+.modalHeader h2,
+.profileBanner h2,
+.welcomePanel h2 {
+  font-size: clamp(16px, 2.8cqi, 18px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* Primary row titles, card headings, body copy, and inputs (14px) */
+.chatHeaderIdentity h2,
+.chatHeroTitle,
+.conversationRowTop strong,
+.contactIdentity strong,
+.actionCard strong,
+.settingsNavItem,
+.settingsProfileHeader strong,
+.settingsProfile strong,
+.settingsInfoRow strong,
+.settingsActionRow strong,
+.settingsGroupTitle,
+.detailCard > strong,
+.preferenceSwitch strong,
+.themeChoice strong,
+.emptyChatState strong,
+.addGroupMembersForm h3,
+.profilePreviewText strong,
+.pageSectionHeading h2 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.chatHeroTitle {
+  font-size: 16px;
+  font-weight: 700;
+}
+.messageBubble:not(.messageBubbleEmoji) p,
+.settingsDescription,
+.pageIntro,
+.welcomePanel p,
+.emptyChatState,
+.listMessage,
+.searchBox input,
+.chatSearchBar input,
+.composer input,
+.addContactForm input,
+.fieldLabel input,
+.profileModal textarea,
+.memberChoice {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.primaryButton,
+.secondaryButton,
+.pillActionButton,
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Secondary descriptions, previews, and captions (12px) */
+.conversationPreview,
+.chatHeaderIdentity p,
+.chatHeroSubtitle,
+.commonGroupChip,
+.commonGroupOption,
+.contactIdentity small,
+.actionCard small,
+.settingsProfileHeader small,
+.settingsProfile small,
+.settingsInfoRow small,
+.settingsActionRow small,
+.detailCard > span,
+.detailCard > small,
+.preferenceSwitch small,
+.themeChoice small,
+.storageStat span,
+.storageNote,
+.groupDetailsModal .modalHeader small,
+.groupMemberNote,
+.profilePreviewText span,
+.profilePreviewText small,
+.profilePhonePill,
+.messageSender,
+.selectedAttachment,
+.toast {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.profilePreviewText span,
+.messageSender,
+.commonGroupOption {
+  font-weight: 600;
+}
+
+/* Micro metadata, timestamps, eyebrows (11px) */
+.panelEyebrow,
+.listSectionLabel,
+.listSectionLabel button,
+.conversationRowTop time,
+.historyDivider,
+.messageMeta,
+.sidebarFooter,
+.commonGroupsToggle,
+.welcomePanel > span,
+.pageSectionHeading span,
+.removeMemberButton,
+.profilePhonePill small,
+.fieldLabel small,
+.inlineClearLink {
+  font-size: 11px;
+  line-height: 1.35;
+}
+.panelEyebrow,
+.listSectionLabel {
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+/* Signal-style deterministic pastel name avatars */
+.avatarFallback {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+.chatHeroCard .avatarFallback {
+  font-size: 24px;
+}
+.settingsProfileHeader .avatarFallback,
+.settingsProfile .avatarFallback {
+  font-size: 17px;
+}
+.contactRow .avatarFallback,
+.groupRow .avatarFallback,
+.groupMemberRow .avatarFallback {
+  font-size: 13px;
+}
+.commonGroupOption .avatarFallback {
+  font-size: 10px;
+}
+
+.avatarTone0, .themeDark .avatarTone0 { background: #d4e6fc; color: #1f5cb8; }
+.avatarTone1, .themeDark .avatarTone1 { background: #dfd7fb; color: #5432a8; }
+.avatarTone2, .themeDark .avatarTone2 { background: #cceee1; color: #146648; }
+.avatarTone3, .themeDark .avatarTone3 { background: #fbd7e0; color: #9c2b48; }
+.avatarTone4, .themeDark .avatarTone4 { background: #fae4c2; color: #8c5412; }
+.avatarTone5, .themeDark .avatarTone5 { background: #d1ecf6; color: #145d78; }
+.avatarTone6, .themeDark .avatarTone6 { background: #e7dcf8; color: #67319e; }
+.avatarTone7, .themeDark .avatarTone7 { background: #dfe5ed; color: #2f3b4c; }
+
+/* Signal Desktop Chats list header, search/filter row, message search results, and circular status icons */
+.signalChatsHeader {
+  min-height: 62px;
+  padding: 16px 14px 10px 18px;
+}
+.signalChatsHeader h1 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.chatsHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.signalChatsHeader .composeButton {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: transparent;
+  color: #465366;
+}
+.signalChatsHeader .composeButton:hover {
+  background: #eceff4;
+  color: #111827;
+}
+.themeDark .signalChatsHeader .composeButton {
+  background: transparent;
+  color: #dcdce4;
+}
+.themeDark .signalChatsHeader .composeButton:hover {
+  background: #2b2b30;
+  color: #ffffff;
+}
+.chatsMenuWrap {
+  position: relative;
+}
+.chatsHeaderMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 8;
+  display: grid;
+  min-width: 150px;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid #e1e6ef;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+}
+.chatsHeaderMenu button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #1e293b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.chatsHeaderMenu button:hover {
+  background: #f1f5fb;
+}
+.themeDark .chatsHeaderMenu {
+  border-color: #323238;
+  background: #232327;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+.themeDark .chatsHeaderMenu button {
+  color: #f0f0f5;
+}
+.themeDark .chatsHeaderMenu button:hover {
+  background: #2f2f35;
+}
+
+.chatsSearchRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.chatsSearchRow .searchBox {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 18px;
+  border-color: #e4e7ee;
+  background: #f1f3f6;
+}
+.themeDark .chatsSearchRow .searchBox {
+  border-color: #2f2f34;
+  background: #28282b;
+}
+.chatsSearchRow .searchBox input::-webkit-search-cancel-button {
+  display: none;
+}
+.searchClearButton {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(128, 138, 155, 0.22);
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.filterIconButton {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #546073;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.filterIconButton:hover {
+  background: #eceff4;
+  color: #111827;
+}
+.filterIconButtonActive {
+  background: #dfe9fb;
+  color: #1659d1;
+}
+.themeDark .filterIconButton {
+  color: #c8c8d2;
+}
+.themeDark .filterIconButton:hover {
+  background: #2a2a2f;
+  color: #ffffff;
+}
+.themeDark .filterIconButtonActive,
+.themeDark .filterIconButtonActive:hover {
+  background: #3a2d4f;
+  color: #d3b2ff;
+}
+
+.conversationRow {
+  min-height: 66px;
+  padding: 9px 10px;
+}
+.conversationRowBottom {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.conversationRowBottom .conversationPreview {
+  flex: 1;
+  min-width: 0;
+}
+.conversationRowStatus {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: #7c8798;
+}
+.themeDark .conversationRowStatus {
+  color: #9e9ea8;
+}
+.conversationRowStatus svg {
+  width: 15px;
+  height: 15px;
+}
+.conversationRowStatus .statusIconDouble {
+  width: 21px;
+  height: 15px;
+}
+.conversationRowStatus.messageTicksRead {
+  color: #2c6bed;
+}
+.themeDark .conversationRowStatus.messageTicksRead {
+  color: #e4e4ec;
+}
+
+.messageTicks {
+  width: auto;
+  min-width: 15px;
+  height: 14px;
+}
+.messageTicks svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.65;
+}
+.messageTicks .statusIconDouble {
+  width: 20px;
+  height: 14px;
+}
+.messageBubbleMine .messageTicksRead {
+  color: #ffffff;
+}
+.messageBubbleEmoji.messageBubbleMine .messageTicksRead {
+  color: #2c6bed;
+}
+.themeDark .messageBubbleEmoji.messageBubbleMine .messageTicksRead {
+  color: #e4e4ec;
+}
+
+.messageSearchResultsSection {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #eceff5;
+}
+.themeDark .messageSearchResultsSection {
+  border-color: #28282c;
+}
+.messageSearchResultsHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px 6px;
+  color: #788496;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.themeDark .messageSearchResultsHeading {
+  color: #9696a2;
+}
+.messageSearchHitRow {
+  display: flex;
+  width: 100%;
+  min-height: 58px;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.messageSearchHitRow:hover {
+  background: #f2f5fa;
+}
+.themeDark .messageSearchHitRow:hover {
+  background: #252529;
+}
+.messageLineHighlighted .messageBubble {
+  box-shadow: 0 0 0 2px #2c6bed, 0 6px 20px rgba(44, 107, 237, 0.22);
+}
+.themeDark .messageLineHighlighted .messageBubble {
+  box-shadow: 0 0 0 2px #c296fa, 0 6px 22px rgba(135, 80, 199, 0.32);
+}
