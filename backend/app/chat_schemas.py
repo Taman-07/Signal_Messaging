@@ -1,0 +1,44 @@
+"""Request and response shapes for conversation and message endpoints."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class ConversationSummary(BaseModel):
+    id: int
+    conversation_type: str
+    title: str
+    avatar_url: str | None
+    last_message_preview: str | None
+    last_message_at: datetime | None
+    last_message_sender_id: int | None
+    unread_count: int
+    peer_user_id: int | None = None
+
+
+class MessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+
+
+class MessagePublic(BaseModel):
+    id: int
+    conversation_id: int
+    sender_id: int
+    sender_name: str
+    body: str
+    created_at: datetime
+    status: str
+
+
+class DirectConversationCreate(BaseModel):
+    contact_user_id: int
+
+
+class GroupConversationCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    member_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+class ConversationCreated(BaseModel):
+    id: int
