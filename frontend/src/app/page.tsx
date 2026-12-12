@@ -28,6 +28,18 @@ type OtpResponse = {
 const API_HOST = typeof window === "undefined" ? "localhost" : window.location.hostname;
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? `http://${API_HOST}:8000`;
 
+function SignalLogo({ className }: { className: string }) {
+  return (
+    <div className={className} aria-hidden="true">
+      <svg viewBox="0 0 96 96">
+        <path d="M48 9c-21.5 0-39 16.3-39 36.4 0 7.1 2.2 13.8 6.1 19.4L10 83l19.5-5.1A41 41 0 0 0 48 81.8c21.5 0 39-16.3 39-36.4S69.5 9 48 9Z" />
+        <path className="landingSignalDash" d="M48 3c-25 0-45 18.9-45 42.4 0 8.2 2.5 15.8 7 22.3L4 89l26.1-6.8a47.4 47.4 0 0 0 17.9 3.5c25 0 45-18.9 45-42.3S73 3 48 3Z" />
+      </svg>
+      <span className="landingSignalLetter">S</span>
+    </div>
+  );
+}
+
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     method: "POST",
@@ -193,13 +205,7 @@ export default function HomePage() {
     return (
       <main className="pageShell landingShell">
         <section className="landingCard" aria-labelledby="landing-title">
-          <div className="landingSignalMark" aria-hidden="true">
-            <svg viewBox="0 0 96 96" role="img">
-              <path d="M48 9c-21.5 0-39 16.3-39 36.4 0 7.1 2.2 13.8 6.1 19.4L10 83l19.5-5.1A41 41 0 0 0 48 81.8c21.5 0 39-16.3 39-36.4S69.5 9 48 9Z" />
-              <path className="landingSignalDash" d="M48 3c-25 0-45 18.9-45 42.4 0 8.2 2.5 15.8 7 22.3L4 89l26.1-6.8a47.4 47.4 0 0 0 17.9 3.5c25 0 45-18.9 45-42.3S73 3 48 3Z" />
-            </svg>
-            <span className="landingSignalLetter">S</span>
-          </div>
+          <SignalLogo className="landingSignalMark" />
           <p className="landingEyebrow">SIGNAL MESSENGER</p>
           <h1 id="landing-title">Welcome to Signal</h1>
           <p className="landingTagline">Say anything. No limits.</p>
@@ -247,9 +253,7 @@ export default function HomePage() {
             ← Back
           </button>
         )}
-        <div className="brandMark" aria-hidden="true">
-          <span>S</span>
-        </div>
+        <SignalLogo className="brandMark" />
         <p className="eyebrow">SIGNAL MESSENGER</p>
         <h1>{title}</h1>
         <p className="intro">

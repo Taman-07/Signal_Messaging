@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Signal | Private Messenger",
+  title: "Signal Messenger",
+  applicationName: "Signal Messenger",
   description: "A Signal-inspired messaging app assignment.",
 };
 
