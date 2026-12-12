@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 type User = {
   id: number;
@@ -65,8 +65,30 @@ type MessengerProps = {
   onLogout: () => void;
 };
 
-type IconName = "chat" | "contact" | "group" | "settings" | "search" | "compose" | "attachment" | "phone" | "video" | "more" | "account" | "shield" | "bell" | "appearance" | "moon" | "monitor" | "storage";
-type SettingsSection = "account" | "privacy" | "notifications" | "appearance" | "storage";
+type IconName =
+  | "menu"
+  | "chat"
+  | "contact"
+  | "group"
+  | "settings"
+  | "general"
+  | "search"
+  | "compose"
+  | "attachment"
+  | "phone"
+  | "video"
+  | "more"
+  | "account"
+  | "privacy"
+  | "shield"
+  | "bell"
+  | "appearance"
+  | "moon"
+  | "monitor"
+  | "storage"
+  | "backup"
+  | "desktop";
+type SettingsSection = "account" | "general" | "appearance" | "chats" | "calls" | "notifications" | "privacy" | "storage" | "backups";
 type ThemePreference = "light" | "dark" | "system";
 
 type UserPreferences = {
@@ -85,31 +107,40 @@ type StorageSummary = {
 };
 
 const iconPaths: Record<IconName, string> = {
-  chat: "M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 20l1.1-4.2A8.5 8.5 0 1 1 20.5 11.5Z",
-  contact: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  chat: "M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z",
+  contact: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 8v6M14 11h6",
   group: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM16 3.2a4 4 0 0 1 0 7.6M20 21v-2a4 4 0 0 0-3-3.9",
-  settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.8 0l-.2.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2-.1-1.8-3.1.1-.2a1.7 1.7 0 0 0-.4-1.8l-.1-.2V10l.2-.1a1.7 1.7 0 0 0 .7-1.7l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.8 0l.2-.1h3.6l.1.2a1.7 1.7 0 0 0 1.5 1l.2.1 1.8 3.1-.1.2a1.7 1.7 0 0 0 .4 1.8l.1.2v3.6l-.2.1a1.7 1.7 0 0 0-.9 0Z",
+  settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z",
+  general: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z",
   search: "m20 20-4.5-4.5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z",
   compose: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z",
   attachment: "m21.4 11.1-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5",
   phone: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.8L7.7 9.6a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 1.8-.6l2.8.5a2 2 0 0 1 1.7 2.7Z",
   video: "M15 10l5-3v10l-5-3M3 6h12v12H3z",
   more: "M5 12h.01M12 12h.01M19 12h.01",
-  account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
+  account: "M12 12a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4ZM6.8 18.6a6 6 0 0 1 10.4 0M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+  privacy: "M7 11V7.5a5 5 0 0 1 10 0V11M5 11h14v9.5H5z",
   shield: "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z M9 12l2 2 4-4",
-  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10.3 21a1.9 1.9 0 0 0 3.4 0",
   appearance: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
   moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z",
   monitor: "M3 5h18v12H3zM8 21h8M12 17v4",
-  storage: "M4 4h16v16H4zM8 8h8v8H8zM8 2v4M16 2v4M8 18v4M16 18v4",
+  storage: "M21.2 15.9A10 10 0 1 1 8.1 2.8M22 12A10 10 0 0 0 12 2v10Z",
+  backup: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
+  desktop: "M4 6h16v10H4zM2 19h20",
 };
 
 const settingsSectionTitles: Record<SettingsSection, string> = {
   account: "Account",
-  privacy: "Privacy",
-  notifications: "Notifications",
+  general: "General",
   appearance: "Appearance",
-  storage: "Data and Storage",
+  chats: "Chats",
+  calls: "Calls",
+  notifications: "Notifications",
+  privacy: "Privacy",
+  storage: "Data usage",
+  backups: "Backups",
 };
 
 function AppIcon({ name, size = 20 }: { name: IconName; size?: number }) {
@@ -240,9 +271,14 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
 
 export default function Messenger({ user, onUserUpdate, onLogout }: MessengerProps) {
   const [activePage, setActivePage] = useState<WorkspacePage>("chats");
-  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
+  const [mobileSettingsDetailOpen, setMobileSettingsDetailOpen] = useState(false);
+  const [navExpanded, setNavExpanded] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(320);
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
   const [cachedTheme, setCachedTheme] = useState<ThemePreference>("dark");
+  const [localThemeOverride, setLocalThemeOverride] = useState<ThemePreference | null>(null);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [storageSummary, setStorageSummary] = useState<StorageSummary | null>(null);
@@ -328,15 +364,34 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
       setCachedTheme(savedTheme);
+      if (savedTheme === "system") {
+        setLocalThemeOverride("system");
+      }
     }
 
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    setSystemPrefersDark(mediaQuery.matches);
-    const handleMediaChange = (event: MediaQueryListEvent) => {
-      setSystemPrefersDark(event.matches);
+    const syncSystemTheme = () => {
+      setSystemPrefersDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
     };
-    mediaQuery.addEventListener("change", handleMediaChange);
-    return () => mediaQuery.removeEventListener("change", handleMediaChange);
+    syncSystemTheme();
+
+    if (typeof mediaQuery.addEventListener === "function") {
+      mediaQuery.addEventListener("change", syncSystemTheme);
+    } else {
+      mediaQuery.addListener(syncSystemTheme);
+    }
+    window.addEventListener("focus", syncSystemTheme);
+    document.addEventListener("visibilitychange", syncSystemTheme);
+
+    return () => {
+      if (typeof mediaQuery.removeEventListener === "function") {
+        mediaQuery.removeEventListener("change", syncSystemTheme);
+      } else {
+        mediaQuery.removeListener(syncSystemTheme);
+      }
+      window.removeEventListener("focus", syncSystemTheme);
+      document.removeEventListener("visibilitychange", syncSystemTheme);
+    };
   }, []);
 
   useEffect(() => {
@@ -347,8 +402,17 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         if (!cancelled) {
           preferencesRef.current = saved;
           setPreferences(saved);
-          setCachedTheme(saved.theme);
-          window.localStorage.setItem(THEME_STORAGE_KEY, saved.theme);
+          if (saved.theme === "system") {
+            setLocalThemeOverride(null);
+            setCachedTheme("system");
+            window.localStorage.setItem(THEME_STORAGE_KEY, "system");
+          } else {
+            const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+            if (storedTheme !== "system") {
+              setCachedTheme(saved.theme);
+              window.localStorage.setItem(THEME_STORAGE_KEY, saved.theme);
+            }
+          }
         }
       } catch (requestError) {
         if (!cancelled) setError(requestError instanceof Error ? requestError.message : "Could not load settings.");
@@ -360,14 +424,10 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
 
   useEffect(() => {
     preferencesRef.current = preferences;
-    if (preferences) {
-      setCachedTheme(preferences.theme);
-      window.localStorage.setItem(THEME_STORAGE_KEY, preferences.theme);
-    }
   }, [preferences]);
 
   useEffect(() => {
-    if (activePage !== "settings" || settingsSection !== "storage") return;
+    if (activePage !== "settings" || (settingsSection !== "storage" && settingsSection !== "backups" && settingsSection !== "chats")) return;
     let cancelled = false;
     setLoadingStorage(true);
     void apiRequest<StorageSummary>("/settings/storage", "GET")
@@ -969,9 +1029,64 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     }
   }
 
-  async function updateTheme(theme: UserPreferences["theme"]) {
-    if (!preferences) return;
-    await savePreferences({ ...preferences, theme });
+  async function updateTheme(theme: ThemePreference) {
+    setCachedTheme(theme);
+    setLocalThemeOverride(theme);
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+
+    if (!preferences || savingPreferences) {
+      if (theme === "system") {
+        setNotice(`System theme active (${window.matchMedia("(prefers-color-scheme: dark)").matches ? "Dark" : "Light"}).`);
+      }
+      return;
+    }
+
+    const previousPreferences = preferences;
+    const nextPreferences: UserPreferences = { ...preferences, theme };
+    setSavingPreferences(true);
+    setPreferences(nextPreferences);
+    preferencesRef.current = nextPreferences;
+    try {
+      const saved = await apiRequest<UserPreferences>("/settings/preferences", "PATCH", nextPreferences);
+      setPreferences(saved);
+      preferencesRef.current = saved;
+      setLocalThemeOverride(null);
+      setCachedTheme(saved.theme);
+      window.localStorage.setItem(THEME_STORAGE_KEY, saved.theme);
+    } catch {
+      setPreferences(previousPreferences);
+      preferencesRef.current = previousPreferences;
+      if (theme === "system") {
+        setNotice("System theme applied locally. Restart the backend API to save 'system' to your account.");
+      } else {
+        setNotice(`Theme applied locally (${theme}).`);
+      }
+    } finally {
+      setSavingPreferences(false);
+    }
+  }
+
+  function handleResizeStart(event: ReactPointerEvent<HTMLDivElement>) {
+    if (window.innerWidth <= 760) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = sidebarWidth;
+    setIsResizingSidebar(true);
+
+    function handlePointerMove(moveEvent: PointerEvent) {
+      const maxSidebarWidth = Math.max(300, Math.min(520, window.innerWidth - 360));
+      const nextWidth = Math.max(230, Math.min(maxSidebarWidth, startWidth + (moveEvent.clientX - startX)));
+      setSidebarWidth(nextWidth);
+    }
+
+    function handlePointerUp() {
+      setIsResizingSidebar(false);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+    }
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
   }
 
   async function handleExportData() {
@@ -1040,41 +1155,88 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
             ? formatLastSeen(activePeerLastSeen)
             : "Offline";
 
-  const activeThemeSetting = preferences?.theme ?? cachedTheme;
+  const activeThemeSetting: ThemePreference = localThemeOverride ?? preferences?.theme ?? cachedTheme;
   const resolvedTheme: "light" | "dark" = activeThemeSetting === "system"
     ? (systemPrefersDark ? "dark" : "light")
     : activeThemeSetting;
 
   useEffect(() => {
     document.documentElement.style.colorScheme = resolvedTheme;
+    document.documentElement.dataset.theme = resolvedTheme;
   }, [resolvedTheme]);
 
+  const shellStyle = {
+    "--rail-width": navExpanded ? "184px" : "64px",
+    "--sidebar-width": `${sidebarWidth}px`,
+  } as CSSProperties;
+
   return (
-    <main className={`messengerShell ${resolvedTheme === "dark" ? "themeDark" : "themeLight"}`}>
+    <main
+      className={`messengerShell ${resolvedTheme === "dark" ? "themeDark" : "themeLight"} ${navExpanded ? "navExpanded" : "navCollapsed"} ${activePage === "settings" ? "messengerShellSettings" : ""} ${isResizingSidebar ? "isResizing" : ""}`}
+      style={shellStyle}
+    >
       <nav className="navRail" aria-label="Main navigation">
-        <div className="railBrand"><span className="brandMark">s</span><strong>Signal</strong></div>
+        <button
+          className="railToggleButton"
+          type="button"
+          title={navExpanded ? "Collapse sidebar" : "Expand sidebar"}
+          aria-label={navExpanded ? "Collapse sidebar" : "Expand sidebar"}
+          aria-expanded={navExpanded}
+          onClick={() => setNavExpanded((open) => !open)}
+        >
+          <span><AppIcon name="menu" size={20} /></span>
+          {navExpanded && <strong>Signal</strong>}
+        </button>
+
         <div className="navItems">
           {([
             ["chats", "chat", "Chats"],
             ["contacts", "contact", "Contacts"],
             ["groups", "group", "Groups"],
-            ["settings", "settings", "Settings"],
           ] as const).map(([page, icon, label]) => (
             <button
               className={`navItem ${activePage === page ? "navItemActive" : ""}`}
               key={page}
               type="button"
-              onClick={() => { setActivePage(page); setMobileChatOpen(false); setNotice(""); if (page === "settings") setSettingsSection(null); }}
+              title={label}
+              aria-label={label}
+              onClick={() => { setActivePage(page); setMobileChatOpen(false); setNotice(""); }}
             >
-              <span><AppIcon name={icon} size={19} /></span>{label}
+              <span><AppIcon name={icon} size={20} /></span>
+              {navExpanded && <span className="navLabel">{label}</span>}
             </button>
           ))}
         </div>
+
         <div className="railSpacer" />
-        <button className="accountButton" type="button" title="Log out" onClick={onLogout}>
-          <Avatar name={user.display_name} url={user.avatar_url} />
-          <span><strong>{user.display_name}</strong><small>{user.username ? `@${user.username}` : "Your account"}</small></span>
-        </button>
+
+        <div className="navBottom">
+          <button
+            className={`navItem ${activePage === "settings" ? "navItemActive" : ""}`}
+            type="button"
+            title="Settings"
+            aria-label="Settings"
+            onClick={() => {
+              setActivePage("settings");
+              setMobileChatOpen(false);
+              setMobileSettingsDetailOpen(false);
+              setNotice("");
+            }}
+          >
+            <span><AppIcon name="settings" size={20} /></span>
+            {navExpanded && <span className="navLabel">Settings</span>}
+          </button>
+
+          <button className="accountButton" type="button" title={`${user.display_name} · Click to log out`} onClick={onLogout}>
+            <Avatar name={user.display_name} url={user.avatar_url} />
+            {navExpanded && (
+              <span>
+                <strong>{user.display_name}</strong>
+                <small>{user.username ? `@${user.username}` : "Log out"}</small>
+              </span>
+            )}
+          </button>
+        </div>
       </nav>
 
       {activePage === "chats" && <>
@@ -1142,6 +1304,16 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         </div>
         <div className="sidebarFooter">Messages are stored in this assignment’s demo database.</div>
       </aside>
+
+      <div
+        className="panelResizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+        title="Drag to resize · Double-click to reset"
+        onPointerDown={handleResizeStart}
+        onDoubleClick={() => setSidebarWidth(320)}
+      />
 
       <section className={`chatPanel ${mobileChatOpen ? "chatPanelOpen" : ""}`}>
         {activeConversation ? (
@@ -1321,79 +1493,232 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         <div className="groupList">{filteredGroups.map((group) => <button className="groupRow" key={group.id} type="button" onClick={() => { setActiveConversationId(group.id); setActivePage("chats"); setMobileChatOpen(true); }}><Avatar name={group.title} url={group.avatar_url}/><span className="contactIdentity"><strong>{group.title}</strong><small>{group.last_message_preview ?? "No messages yet"}</small></span><span className="groupArrow">›</span></button>)}{filteredGroups.length === 0 && <p className="listMessage">{groupSearch ? "No groups match that search." : "You haven’t joined a group yet."}</p>}</div>
       </section>}
 
-      {activePage === "settings" && <section className="pageContent settingsPage">
-        <header className="pageHeader"><div className="pageHeadingGroup"><button className="backToChats" type="button" onClick={() => settingsSection ? setSettingsSection(null) : setActivePage("chats")} aria-label={settingsSection ? "Back to Settings" : "Back to Chats"} title={settingsSection ? "Back to Settings" : "Back to Chats"}>←</button><div><p className="panelEyebrow">PREFERENCES</p><h1>{settingsSection ? settingsSectionTitles[settingsSection] : "Settings"}</h1></div></div></header>
+      {activePage === "settings" && <section className="settingsWorkspace">
+        <aside className={`settingsNavPane ${mobileSettingsDetailOpen ? "settingsNavPaneHidden" : ""}`}>
+          <header className="settingsNavHeader">
+            <button className="backToChats mobileSettingsBack" type="button" onClick={() => setActivePage("chats")} aria-label="Back to Chats" title="Back to Chats">←</button>
+            <h1>Settings</h1>
+          </header>
 
-        {settingsSection === null && <>
-          <div className="settingsProfile"><Avatar name={user.display_name} url={user.avatar_url}/><span><strong>{user.display_name}</strong><small>{user.phone_number ?? (user.username ? `@${user.username}` : "Signal account")}</small></span><button type="button" onClick={openProfileEditor}>Edit</button></div>
-          <div className="settingsList">{([ ["account", "account", "Account", "Profile, phone number, username"], ["privacy", "shield", "Privacy", "Last seen and read receipts"], ["notifications", "bell", "Notifications", "Message and group alerts"], ["appearance", "appearance", "Appearance", "Theme and display"], ["storage", "storage", "Data and Storage", "Usage and chat export"] ] as const).map(([section, icon, title, subtitle]) => <button className="settingsRow" key={section} type="button" onClick={() => setSettingsSection(section)}><span className="settingsIcon"><AppIcon name={icon} size={21}/></span><span><strong>{title}</strong><small>{subtitle}</small></span><b>›</b></button>)}</div>
-        </>}
+          <button className="settingsProfileHeader" type="button" onClick={openProfileEditor} title="Edit profile">
+            <Avatar name={user.display_name} url={user.avatar_url} />
+            <span>
+              <strong>{user.display_name}</strong>
+              <small>{user.phone_number ?? (user.username ? `@${user.username}` : "Signal account")}</small>
+            </span>
+          </button>
 
-        {settingsSection === "account" && <div className="settingsSubpage">
-          <p className="settingsDescription">Manage the profile other people see in chats.</p>
-          <div className="settingsProfile accountProfile"><Avatar name={user.display_name} url={user.avatar_url}/><span><strong>{user.display_name}</strong><small>{user.username ? `@${user.username}` : "No username set"}</small></span><button type="button" onClick={openProfileEditor}>Edit profile</button></div>
-          <div className="detailCard"><span>Phone number</span><strong>{user.phone_number ?? "No phone number on this account"}</strong><small>Phone number changes are not supported in this demo.</small></div>
-          <div className="detailCard"><span>About</span><strong>{user.about || "No About text yet"}</strong></div>
-        </div>}
-
-        {settingsSection === "privacy" && <div className="settingsSubpage">
-          <p className="settingsDescription">Choose which activity details other chat members can see.</p>
-          {preferences ? <div className="preferenceList">
-            <PreferenceSwitch title="Online and last seen" description="Let contacts and chat members see when you are online and when you were last active." checked={preferences.show_online_status} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("show_online_status", value)}/>
-            <PreferenceSwitch title="Read receipts" description="Let people know when you have read their messages." checked={preferences.read_receipts_enabled} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("read_receipts_enabled", value)}/>
-          </div> : <p className="listMessage">Loading privacy settings…</p>}
-        </div>}
-
-        {settingsSection === "notifications" && <div className="settingsSubpage">
-          <p className="settingsDescription">Desktop alerts appear when this app is in the background. Your browser may ask for permission.</p>
-          {preferences ? <div className="preferenceList">
-            <PreferenceSwitch title="Notifications" description="Allow desktop message notifications." checked={preferences.notifications_enabled} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("notifications_enabled", value)}/>
-            <PreferenceSwitch title="Direct messages" description="Show notifications for one-to-one chats." checked={preferences.message_notifications} disabled={savingPreferences || !preferences.notifications_enabled} onChange={(value) => void updateBooleanPreference("message_notifications", value)}/>
-            <PreferenceSwitch title="Group messages" description="Show notifications for group chats." checked={preferences.group_notifications} disabled={savingPreferences || !preferences.notifications_enabled} onChange={(value) => void updateBooleanPreference("group_notifications", value)}/>
-          </div> : <p className="listMessage">Loading notification settings…</p>}
-        </div>}
-
-        {settingsSection === "appearance" && <div className="settingsSubpage">
-          <p className="settingsDescription">Choose how Signal looks. System automatically matches your device appearance.</p>
-          {preferences ? <div className="themeChoices">
+          <div className="settingsNavList" role="tablist" aria-label="Settings sections">
             {([
-              ["dark", "Dark", "moon", "Charcoal Signal look"],
-              ["light", "Light", "appearance", "Crisp bright surface"],
-              ["system", "System", "monitor", `Follows device (${systemPrefersDark ? "Dark" : "Light"})`],
-            ] as const).map(([theme, title, iconName, subtitle]) => (
+              ["account", "account", "Account"],
+              ["general", "general", "General"],
+              ["appearance", "appearance", "Appearance"],
+              ["chats", "chat", "Chats"],
+              ["calls", "phone", "Calls"],
+              ["notifications", "bell", "Notifications"],
+              ["privacy", "privacy", "Privacy"],
+              ["storage", "storage", "Data usage"],
+              ["backups", "backup", "Backups"],
+            ] as const).map(([section, icon, label]) => (
               <button
-                className={`themeChoice ${preferences.theme === theme ? "themeChoiceActive" : ""}`}
-                key={theme}
+                key={section}
+                role="tab"
+                aria-selected={settingsSection === section}
+                className={`settingsNavItem ${settingsSection === section ? "settingsNavItemActive" : ""}`}
                 type="button"
-                aria-pressed={preferences.theme === theme}
-                disabled={savingPreferences}
-                onClick={() => void updateTheme(theme)}
+                onClick={() => {
+                  setSettingsSection(section);
+                  setMobileSettingsDetailOpen(true);
+                  setNotice("");
+                }}
               >
-                <div className={`themePreview themePreview-${theme}`} aria-hidden="true">
-                  <span className="themePreviewSidebar" />
-                  <span className="themePreviewMain">
-                    <i />
-                    <b />
-                  </span>
-                </div>
-                <span className="themeChoiceIcon"><AppIcon name={iconName} size={19} /></span>
-                <strong>{title}</strong>
-                <small>{preferences.theme === theme ? "Active · " : ""}{subtitle}</small>
+                <span className="settingsNavIcon"><AppIcon name={icon} size={19} /></span>
+                <span className="settingsNavLabel">{label}</span>
               </button>
             ))}
-          </div> : <p className="listMessage">Loading appearance settings…</p>}
-        </div>}
+          </div>
+        </aside>
 
-        {settingsSection === "storage" && <div className="settingsSubpage">
-          <p className="settingsDescription">A summary of messages stored in this demo database for your account.</p>
-          {loadingStorage ? <p className="listMessage">Loading storage details…</p> : storageSummary && <div className="storageStats">
-            <div className="storageStat"><strong>{storageSummary.conversation_count}</strong><span>Conversations</span></div>
-            <div className="storageStat"><strong>{storageSummary.message_count}</strong><span>Messages</span></div>
-            <div className="storageStat"><strong>{storageSummary.estimated_size_bytes < 1024 ? `${storageSummary.estimated_size_bytes} B` : `${(storageSummary.estimated_size_bytes / 1024).toFixed(1)} KB`}</strong><span>Approx. message text</span></div>
-          </div>}
-          <button className="primaryButton exportButton" type="button" disabled={exportingData} onClick={() => void handleExportData()}>{exportingData ? "Preparing export…" : "Download my chat history"}</button>
-          <p className="storageNote">The export is a JSON file containing your profile and conversations. It does not include media files.</p>
-        </div>}
+        <div
+          className="panelResizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize settings sidebar"
+          title="Drag to resize · Double-click to reset"
+          onPointerDown={handleResizeStart}
+          onDoubleClick={() => setSidebarWidth(320)}
+        />
+
+        <div className={`settingsDetailPane ${mobileSettingsDetailOpen ? "settingsDetailPaneOpen" : ""}`}>
+          <header className="settingsDetailHeader">
+            <button
+              className="backToChats mobileSettingsDetailBack"
+              type="button"
+              onClick={() => setMobileSettingsDetailOpen(false)}
+              aria-label="Back to Settings list"
+            >
+              ←
+            </button>
+            <h2>{settingsSectionTitles[settingsSection]}</h2>
+          </header>
+
+          <div className="settingsDetailBody">
+            {settingsSection === "account" && <div className="settingsSubpage">
+              <p className="settingsDescription">Manage your Signal profile details and active account session.</p>
+              <div className="settingsProfile accountProfile">
+                <Avatar name={user.display_name} url={user.avatar_url} />
+                <span>
+                  <strong>{user.display_name}</strong>
+                  <small>{user.username ? `@${user.username}` : "No username set"}</small>
+                </span>
+                <button type="button" onClick={openProfileEditor}>Edit profile</button>
+              </div>
+              <div className="detailCard"><span>Phone number</span><strong>{user.phone_number ?? "No phone number on this account"}</strong><small>Phone number changes are not supported in this demo.</small></div>
+              <div className="detailCard"><span>About</span><strong>{user.about || "No About text yet"}</strong></div>
+              <div className="settingsActionRow">
+                <div>
+                  <strong>Session</strong>
+                  <small>Sign out of this account on this browser.</small>
+                </div>
+                <button className="secondaryButton" type="button" onClick={onLogout}>Log out</button>
+              </div>
+            </div>}
+
+            {settingsSection === "general" && <div className="settingsSubpage">
+              <p className="settingsDescription">Core app preferences and live messaging status.</p>
+              <div className="detailCard">
+                <span>Live connection</span>
+                <strong>{liveConnected ? "Connected to real-time updates" : "Connecting…"}</strong>
+                <small>WebSocket messaging and presence sync.</small>
+              </div>
+              <div className="settingsActionRow">
+                <div>
+                  <strong>Theme mode</strong>
+                  <small>Current: {activeThemeSetting === "system" ? `System (${systemPrefersDark ? "Dark" : "Light"})` : activeThemeSetting}</small>
+                </div>
+                <button className="pillActionButton" type="button" onClick={() => setSettingsSection("appearance")}>Customize</button>
+              </div>
+              <div className="settingsActionRow">
+                <div>
+                  <strong>Profile settings</strong>
+                  <small>Update your display name, username, or avatar.</small>
+                </div>
+                <button className="pillActionButton" type="button" onClick={openProfileEditor}>Edit</button>
+              </div>
+            </div>}
+
+            {settingsSection === "appearance" && <div className="settingsSubpage">
+              <p className="settingsDescription">Choose how Signal looks. System automatically follows your device Dark or Light mode.</p>
+              <div className="themeChoices">
+                {([
+                  ["dark", "Dark", "moon", "Charcoal Signal look"],
+                  ["light", "Light", "appearance", "Crisp bright surface"],
+                  ["system", "System", "monitor", `Device is ${systemPrefersDark ? "Dark" : "Light"}`],
+                ] as const).map(([theme, title, iconName, subtitle]) => (
+                  <button
+                    className={`themeChoice ${activeThemeSetting === theme ? "themeChoiceActive" : ""}`}
+                    key={theme}
+                    type="button"
+                    aria-pressed={activeThemeSetting === theme}
+                    disabled={savingPreferences}
+                    onClick={() => void updateTheme(theme)}
+                  >
+                    <div className={`themePreview themePreview-${theme}`} aria-hidden="true">
+                      <span className="themePreviewSidebar" />
+                      <span className="themePreviewMain">
+                        <i />
+                        <b />
+                      </span>
+                    </div>
+                    <span className="themeChoiceIcon"><AppIcon name={iconName} size={18} /></span>
+                    <strong>{title}</strong>
+                    <small>{activeThemeSetting === theme ? "Active · " : ""}{subtitle}</small>
+                  </button>
+                ))}
+              </div>
+            </div>}
+
+            {settingsSection === "chats" && <div className="settingsSubpage">
+              <p className="settingsDescription">Manage conversation display and messaging preferences.</p>
+              {preferences ? <div className="preferenceList">
+                <PreferenceSwitch title="Read receipts" description="Show and send read indicators when messages are viewed." checked={preferences.read_receipts_enabled} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("read_receipts_enabled", value)} />
+              </div> : <p className="listMessage">Loading chat preferences…</p>}
+              <div className="settingsActionRow">
+                <div>
+                  <strong>Conversations</strong>
+                  <small>{conversations.length} active chats · {groupConversations.length} groups</small>
+                </div>
+                <button className="pillActionButton" type="button" onClick={() => setActivePage("chats")}>Open chats</button>
+              </div>
+            </div>}
+
+            {settingsSection === "calls" && <div className="settingsSubpage">
+              <p className="settingsDescription">Voice and video calling are not connected in this demo.</p>
+              <div className="settingsInfoRow settingsInfoRowMuted">
+                <span className="settingsInfoIcon"><AppIcon name="phone" size={20} /></span>
+                <div>
+                  <strong>Calls unavailable</strong>
+                  <small>Audio and video calling controls are disabled in this assignment build.</small>
+                </div>
+              </div>
+            </div>}
+
+            {settingsSection === "notifications" && <div className="settingsSubpage">
+              <p className="settingsDescription">Desktop alerts appear when this app is in the background. Your browser may ask for permission.</p>
+              {preferences ? <div className="preferenceList">
+                <PreferenceSwitch title="Notifications" description="Allow desktop message notifications." checked={preferences.notifications_enabled} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("notifications_enabled", value)} />
+                <PreferenceSwitch title="Direct messages" description="Show notifications for one-to-one chats." checked={preferences.message_notifications} disabled={savingPreferences || !preferences.notifications_enabled} onChange={(value) => void updateBooleanPreference("message_notifications", value)} />
+                <PreferenceSwitch title="Group messages" description="Show notifications for group chats." checked={preferences.group_notifications} disabled={savingPreferences || !preferences.notifications_enabled} onChange={(value) => void updateBooleanPreference("group_notifications", value)} />
+              </div> : <p className="listMessage">Loading notification settings…</p>}
+            </div>}
+
+            {settingsSection === "privacy" && <div className="settingsSubpage">
+              <p className="settingsDescription">Choose which activity details other chat members can see.</p>
+              {preferences ? <div className="preferenceList">
+                <PreferenceSwitch title="Online and last seen" description="Let contacts and chat members see when you are online and when you were last active." checked={preferences.show_online_status} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("show_online_status", value)} />
+                <PreferenceSwitch title="Read receipts" description="Let people know when you have read their messages." checked={preferences.read_receipts_enabled} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("read_receipts_enabled", value)} />
+              </div> : <p className="listMessage">Loading privacy settings…</p>}
+            </div>}
+
+            {settingsSection === "storage" && <div className="settingsSubpage">
+              <p className="settingsDescription">A summary of messages stored in this demo database for your account.</p>
+              {loadingStorage ? <p className="listMessage">Loading storage details…</p> : storageSummary && <div className="storageStats">
+                <div className="storageStat"><strong>{storageSummary.conversation_count}</strong><span>Conversations</span></div>
+                <div className="storageStat"><strong>{storageSummary.message_count}</strong><span>Messages</span></div>
+                <div className="storageStat"><strong>{storageSummary.estimated_size_bytes < 1024 ? `${storageSummary.estimated_size_bytes} B` : `${(storageSummary.estimated_size_bytes / 1024).toFixed(1)} KB`}</strong><span>Approx. message text</span></div>
+              </div>}
+            </div>}
+
+            {settingsSection === "backups" && <div className="settingsSubpage">
+              <p className="settingsDescription">Back up your message history so you never lose data when you move or reinstall Signal.</p>
+              <div className="settingsInfoRow">
+                <span className="settingsInfoIcon"><AppIcon name="backup" size={20} /></span>
+                <div>
+                  <strong>Signal Demo Backups</strong>
+                  <small>
+                    {storageSummary
+                      ? `${storageSummary.conversation_count} conversations · ${storageSummary.message_count} messages ready to export as JSON.`
+                      : "Portable JSON export containing your profile, conversations, and message history."}
+                  </small>
+                </div>
+              </div>
+              <hr className="settingsDivider" />
+              <h3 className="settingsGroupTitle">Other ways to back up</h3>
+              <div className="settingsActionRow">
+                <div className="settingsActionLead">
+                  <span className="settingsInfoIcon"><AppIcon name="desktop" size={20} /></span>
+                  <div>
+                    <strong>Desktop backups</strong>
+                    <small>Download a JSON backup of your account chats and messages (excludes media files).</small>
+                  </div>
+                </div>
+                <button className="pillActionButton" type="button" disabled={exportingData} onClick={() => void handleExportData()}>
+                  {exportingData ? "Exporting…" : "Set up"}
+                </button>
+              </div>
+            </div>}
+          </div>
+        </div>
       </section>}
 
       {showConversationDetails && activeConversation?.conversation_type === "group" && <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowConversationDetails(false); }}>
