@@ -24,6 +24,7 @@ from app.models import (
     Conversation,
     ConversationMember,
     Contact,
+    HiddenConversation,
     Message,
     MessageAttachment,
     MessageReceipt,
@@ -33,6 +34,7 @@ from app.models import (
 )
 from app.realtime import (
     publish_conversation_presence,
+    publish_conversation_hidden,
     publish_group_members_changed,
     publish_message,
     publish_read_receipt,
@@ -126,6 +128,11 @@ async def add_group_members(
                 role="member",
             )
         )
+    if new_ids:
+        db.query(HiddenConversation).filter(
+            HiddenConversation.conversation_id == conversation_id,
+            HiddenConversation.user_id.in_(new_ids),
+        ).delete(synchronize_session=False)
     db.commit()
     await publish_group_members_changed(db, conversation_id)
     await publish_conversation_presence(db, conversation_id)
@@ -180,6 +187,10 @@ async def create_direct_conversation(
         conversation = membership.conversation
         member_ids = {member.user_id for member in conversation.members}
         if conversation.conversation_type == "direct" and payload.contact_user_id in member_ids:
+            hidden = db.get(HiddenConversation, (current_user.id, conversation.id))
+            if hidden is not None:
+                db.delete(hidden)
+                db.commit()
             return ConversationCreated(id=conversation.id)
 
     conversation = Conversation(conversation_type="direct", created_by=current_user.id)
@@ -254,6 +265,29 @@ def require_member(
     return membership
 
 
+def restore_conversation_for_members(db: Session, conversation_id: int) -> None:
+    """A new message makes a previously hidden chat visible again to its members."""
+    db.query(HiddenConversation).filter_by(conversation_id=conversation_id).delete(
+        synchronize_session=False,
+    )
+
+
+@router.delete("/{conversation_id}")
+async def hide_conversation(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Hide one chat from this user's list without deleting anyone's messages."""
+    require_member(db, conversation_id, current_user.id)
+    hidden = db.get(HiddenConversation, (current_user.id, conversation_id))
+    if hidden is None:
+        db.add(HiddenConversation(user_id=current_user.id, conversation_id=conversation_id))
+        db.commit()
+    await publish_conversation_hidden(db, current_user.id, conversation_id)
+    return {"message": "Chat deleted from your list."}
+
+
 def message_response(message: Message, current_user_id: int) -> MessagePublic:
     """Convert a database message into safe data for the frontend."""
     if message.sender_id != current_user_id:
@@ -301,10 +335,16 @@ def list_conversations(
         .filter_by(user_id=current_user.id)
         .all()
     )
+    hidden_conversation_ids = {
+        hidden.conversation_id
+        for hidden in db.query(HiddenConversation).filter_by(user_id=current_user.id).all()
+    }
     summaries: list[ConversationSummary] = []
 
     for membership in memberships:
         conversation = membership.conversation
+        if conversation.id in hidden_conversation_ids:
+            continue
         last_message = (
             db.query(Message)
             .filter_by(conversation_id=conversation.id)
@@ -389,6 +429,15 @@ def search_messages(
         .filter_by(user_id=current_user.id)
         .all()
     )
+    hidden_conversation_ids = {
+        hidden.conversation_id
+        for hidden in db.query(HiddenConversation).filter_by(user_id=current_user.id).all()
+    }
+    memberships = [
+        membership
+        for membership in memberships
+        if membership.conversation_id not in hidden_conversation_ids
+    ]
     if not memberships:
         return []
 
@@ -529,6 +578,7 @@ async def send_message(
             db.add(MessageReceipt(message_id=message.id, user_id=member.user_id))
 
     conversation.last_message_at = message.created_at
+    restore_conversation_for_members(db, conversation_id)
     db.commit()
     db.refresh(message)
     response = message_response(message, current_user.id)
@@ -592,6 +642,7 @@ async def send_attachment(
             else:
                 db.add(MessageReceipt(message_id=message.id, user_id=member.user_id))
         conversation.last_message_at = message.created_at
+        restore_conversation_for_members(db, conversation_id)
         db.commit()
     except Exception:
         db.rollback()

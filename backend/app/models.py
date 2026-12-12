@@ -121,6 +121,16 @@ class Conversation(Base):
     )
 
 
+class HiddenConversation(Base):
+    """A conversation hidden from one member without deleting shared history."""
+
+    __tablename__ = "hidden_conversations"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
+    hidden_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class ConversationMember(Base):
     __tablename__ = "conversation_members"
     __table_args__ = (

@@ -3327,6 +3327,13 @@ textarea {
   box-shadow: 0 0 0 2px #c296fa, 0 6px 22px rgba(135, 80, 199, 0.32);
 }
 
+.conversationContextMenu { position: fixed; z-index: 80; width: 190px; padding: 5px; border: 1px solid #e4e9f1; border-radius: 12px; background: #fff; box-shadow: 0 12px 32px rgba(20, 37, 63, .2); }
+.conversationContextMenu button { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #b33d49; cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
+.conversationContextMenu button:hover, .conversationContextMenu button:focus-visible { outline: none; background: #fff0f1; }
+.themeDark .conversationContextMenu { border-color: #34343a; background: #1e1e21; box-shadow: 0 12px 32px rgba(0, 0, 0, .48); }
+.themeDark .conversationContextMenu button { color: #f28b8b; }
+.themeDark .conversationContextMenu button:hover, .themeDark .conversationContextMenu button:focus-visible { background: #342326; }
+
 /* Polished group creation dialog */
 .groupCreateModal {
   width: min(500px, 100%);

@@ -343,6 +343,14 @@ async def publish_group_members_changed(
         )
 
 
+async def publish_conversation_hidden(db, user_id: int, conversation_id: int) -> None:
+    """Keep other open tabs for the same account in sync after hiding a chat."""
+    await manager.send_to_users(
+        {user_id},
+        {"type": "conversation_hidden", "conversation_id": conversation_id},
+    )
+
+
 async def publish_read_receipt(
     db,
     conversation_id: int,

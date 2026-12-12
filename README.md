@@ -33,6 +33,7 @@ A Signal-inspired full-stack messaging application built for the **Secure Messag
 - View recent conversations sorted by activity, last-message previews, and unread counts.
 - Start one-to-one chats and create named groups.
 - View group members; admins can add contacts and remove non-admin members.
+- Right-click a conversation to remove it from your own chat list; this does not delete the other participants' history.
 
 ### Messaging and presence
 
@@ -211,6 +212,7 @@ Base URL for local development: `http://127.0.0.1:8000`. The browser uses the `s
 | `POST` | `/auth/logout` | End the session and clear the cookie. |
 | `GET`, `POST` | `/contacts` | List saved contacts or add a contact by username/phone. |
 | `GET` | `/conversations` | List the current user's conversations and unread counts. |
+| `DELETE` | `/conversations/{id}` | Hide the chat from the current user's list; shared history remains available to other participants. A new message makes it visible again. |
 | `POST` | `/conversations/direct` | Start or reopen a direct chat with a saved contact. |
 | `POST` | `/conversations/groups` | Create a named group; creator becomes admin. |
 | `GET` | `/conversations/{id}/messages` | Load history and mark eligible messages read. |

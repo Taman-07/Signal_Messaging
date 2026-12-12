@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 type User = {
   id: number;
@@ -100,7 +100,8 @@ type IconName =
   | "monitor"
   | "storage"
   | "backup"
-  | "desktop";
+  | "desktop"
+  | "trash";
 type SettingsSection = "account" | "general" | "appearance" | "chats" | "calls" | "notifications" | "privacy" | "storage" | "backups";
 type ThemePreference = "light" | "dark" | "system";
 
@@ -143,6 +144,7 @@ const iconPaths: Record<IconName, string> = {
   storage: "M21.2 15.9A10 10 0 1 1 8.1 2.8M22 12A10 10 0 0 0 12 2v10Z",
   backup: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
   desktop: "M4 6h16v10H4zM2 19h20",
+  trash: "M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6",
 };
 
 const settingsSectionTitles: Record<SettingsSection, string> = {
@@ -376,6 +378,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [search, setSearch] = useState("");
   const [unreadOnlyFilter, setUnreadOnlyFilter] = useState(false);
   const [showChatsMenu, setShowChatsMenu] = useState(false);
+  const [conversationContextMenu, setConversationContextMenu] = useState<{ conversationId: number; x: number; y: number } | null>(null);
   const [remoteSearchHits, setRemoteSearchHits] = useState<MessageSearchHit[]>([]);
   const [searchingMessages, setSearchingMessages] = useState(false);
   const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null);
@@ -421,6 +424,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const fileInputRef = useRef<HTMLInputElement>(null);
   const composerInputRef = useRef<HTMLInputElement>(null);
   const chatSearchInputRef = useRef<HTMLInputElement>(null);
+  const conversationContextMenuRef = useRef<HTMLDivElement>(null);
   const conversationsRef = useRef<Conversation[]>([]);
   const preferencesRef = useRef<UserPreferences | null>(preferences);
   const activeConversationIdRef = useRef<number | null>(activeConversationId);
@@ -488,6 +492,24 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       clearTimeout(timer);
     };
   }, [search]);
+
+  useEffect(() => {
+    if (!conversationContextMenu) return;
+    const closeWhenClickedOutside = (event: PointerEvent) => {
+      if (!conversationContextMenuRef.current?.contains(event.target as Node)) {
+        setConversationContextMenu(null);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConversationContextMenu(null);
+    };
+    document.addEventListener("pointerdown", closeWhenClickedOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeWhenClickedOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [conversationContextMenu]);
 
   useEffect(() => {
     let cancelled = false;
@@ -680,6 +702,22 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
               setNotice("You are no longer a member of that group.");
             }
           }).catch(() => setError("Could not refresh conversations after your group membership changed."));
+        } else if (event.type === "conversation_hidden" && event.conversation_id !== undefined) {
+          const hiddenConversationId = event.conversation_id;
+          const remaining = conversationsRef.current.filter((conversation) => conversation.id !== hiddenConversationId);
+          conversationsRef.current = remaining;
+          setConversations(remaining);
+          setMessagesByConversationId((current) => {
+            const next = { ...current };
+            delete next[hiddenConversationId];
+            return next;
+          });
+          if (activeConversationIdRef.current === hiddenConversationId) {
+            setActiveConversationId(null);
+            setMessages([]);
+            setMobileChatOpen(false);
+            setShowConversationDetails(false);
+          }
         } else if (event.type === "typing" && event.user_id !== undefined && event.conversation_id !== undefined) {
           const typingUserId = event.user_id;
           const oldTimer = typingNameTimersRef.current.get(typingUserId);
@@ -1068,6 +1106,36 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       setError(requestError instanceof Error ? requestError.message : "Could not send the message.");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleDeleteConversation(conversationId: number) {
+    setConversationContextMenu(null);
+    const conversation = conversationsRef.current.find((item) => item.id === conversationId);
+    const title = conversation?.title ?? "this chat";
+    if (!window.confirm(`Delete ${title} from your chat list? The other participants will keep their chat.`)) return;
+
+    setError("");
+    try {
+      await apiRequest<{ message: string }>(`/conversations/${conversationId}`, "DELETE");
+      const remaining = conversationsRef.current.filter((item) => item.id !== conversationId);
+      conversationsRef.current = remaining;
+      setConversations(remaining);
+      setRemoteSearchHits((current) => current.filter((hit) => hit.conversation_id !== conversationId));
+      setMessagesByConversationId((current) => {
+        const next = { ...current };
+        delete next[conversationId];
+        return next;
+      });
+      if (activeConversationIdRef.current === conversationId) {
+        setActiveConversationId(null);
+        setMessages([]);
+        setMobileChatOpen(false);
+        setShowConversationDetails(false);
+      }
+      setNotice(`${title} was removed from your chat list.`);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not delete this chat.");
     }
   }
 
@@ -1560,6 +1628,18 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         </div>
       </nav>
 
+      {conversationContextMenu && <div
+        className="conversationContextMenu"
+        ref={conversationContextMenuRef}
+        role="menu"
+        style={{ left: conversationContextMenu.x, top: conversationContextMenu.y }}
+      >
+        <button type="button" role="menuitem" onClick={() => void handleDeleteConversation(conversationContextMenu.conversationId)}>
+          <AppIcon name="trash" size={16} />
+          <span>Delete chat</span>
+        </button>
+      </div>}
+
       {activePage === "chats" && <>
       <aside className={`conversationPanel ${mobileChatOpen ? "conversationPanelHidden" : ""}`}>
         <header className="conversationPanelHeader signalChatsHeader">
@@ -1669,7 +1749,18 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                 className={`conversationRow ${conversation.id === activeConversationId ? "conversationRowActive" : ""}`}
                 key={conversation.id}
                 type="button"
+                onContextMenu={(event: ReactMouseEvent<HTMLButtonElement>) => {
+                  event.preventDefault();
+                  const menuWidth = 190;
+                  const menuHeight = 54;
+                  setConversationContextMenu({
+                    conversationId: conversation.id,
+                    x: Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8)),
+                    y: Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8)),
+                  });
+                }}
                 onClick={() => {
+                  setConversationContextMenu(null);
                   setActiveConversationId(conversation.id);
                   setMobileChatOpen(true);
                   setNotice("");
