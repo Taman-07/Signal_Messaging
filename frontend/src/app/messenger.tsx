@@ -447,7 +447,29 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
             && document.visibilityState === "hidden"
             && "Notification" in window
             && Notification.permission === "granted") {
-            new Notification(incomingMessage.sender_name, { body: incomingMessage.body });
+            const notification = new Notification(incomingMessage.sender_name, {
+              body: incomingMessage.body,
+              tag: `conversation-${incomingMessage.conversation_id}`,
+            });
+            notification.onclick = () => {
+              window.focus();
+              notification.close();
+              setActivePage("chats");
+              setMobileChatOpen(true);
+              void apiRequest<Conversation[]>("/conversations", "GET")
+                .then((updatedConversations) => {
+                  conversationsRef.current = updatedConversations;
+                  setConversations(updatedConversations);
+                  if (updatedConversations.some((conversation) => conversation.id === incomingMessage.conversation_id)) {
+                    setActiveConversationId(incomingMessage.conversation_id);
+                  } else {
+                    setError("That conversation is no longer available.");
+                  }
+                })
+                .catch((requestError) => {
+                  setError(requestError instanceof Error ? requestError.message : "Could not open that conversation.");
+                });
+            };
           }
           const alreadyInChatList = conversationsRef.current.some(
             (conversation) => conversation.id === incomingMessage.conversation_id,
