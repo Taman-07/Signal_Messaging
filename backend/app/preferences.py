@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_db
-from app.models import ConversationMember, Message, User, UserPreference
+from app.models import ConversationHistoryClear, ConversationMember, Message, User, UserPreference
 from app.realtime import publish_user_presence
 from app.schemas import PreferencesPublic, PreferencesUpdate, StorageSummary, UserPublic
 
@@ -77,13 +77,22 @@ def read_storage_summary(
         if conversation_ids
         else []
     )
+    clear_markers = {
+        clear.conversation_id: clear.cleared_through_message_id
+        for clear in db.query(ConversationHistoryClear).filter_by(user_id=current_user.id).all()
+    }
+    visible_messages = [
+        message
+        for message in messages
+        if message.id > clear_markers.get(message.conversation_id, 0)
+    ]
     return StorageSummary(
         conversation_count=len(conversation_ids),
-        message_count=len(messages),
+        message_count=len(visible_messages),
         estimated_size_bytes=sum(
             len(message.body.encode("utf-8"))
             + (message.attachment.file_size if message.attachment is not None else 0)
-            for message in messages
+            for message in visible_messages
         ),
     )
 
@@ -107,9 +116,14 @@ def export_account_data(
             )
             title = other_member.user.display_name if other_member else "Direct chat"
 
+        history_clear = db.get(ConversationHistoryClear, (current_user.id, conversation.id))
+        cleared_through_message_id = history_clear.cleared_through_message_id if history_clear else 0
         messages = (
             db.query(Message)
-            .filter_by(conversation_id=conversation.id)
+            .filter(
+                Message.conversation_id == conversation.id,
+                Message.id > cleared_through_message_id,
+            )
             .order_by(Message.created_at, Message.id)
             .all()
         )

@@ -434,6 +434,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const chatSearchInputRef = useRef<HTMLInputElement>(null);
   const conversationContextMenuRef = useRef<HTMLDivElement>(null);
   const conversationsRef = useRef<Conversation[]>([]);
+  const locallyHiddenConversationIdsRef = useRef(new Set<number>());
   const preferencesRef = useRef<UserPreferences | null>(preferences);
   const activeConversationIdRef = useRef<number | null>(activeConversationId);
   const activePageRef = useRef<WorkspacePage>(activePage);
@@ -798,6 +799,8 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           }
         } else if (event.type === "message" && event.message) {
           const incomingMessage = event.message;
+          // A fresh message starts a new visible thread after the user cleared it.
+          locallyHiddenConversationIdsRef.current.delete(incomingMessage.conversation_id);
           const isConversationVisible = activePageRef.current === "chats"
             && activeConversationIdRef.current === incomingMessage.conversation_id
             && (window.innerWidth > 760 || mobileChatOpenRef.current);
@@ -1113,6 +1116,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   }
 
   function removeConversationLocally(conversationId: number) {
+    locallyHiddenConversationIdsRef.current.add(conversationId);
     const remaining = conversationsRef.current.filter((item) => item.id !== conversationId);
     conversationsRef.current = remaining;
     setConversations(remaining);
@@ -1136,7 +1140,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     const title = conversation?.title ?? "this chat";
     setConfirmationDialog({
       title: "Delete this chat?",
-      message: `Remove ${title} from your chat list? The other participants keep their chat, and it can return if a new message arrives.`,
+      message: `Remove ${title} and its old messages from your view? Other participants keep their history. If a new message arrives later, only the new part of the chat will return for you.`,
       confirmLabel: "Delete chat",
       onConfirm: () => void performDeleteConversation(conversationId, title),
     });
@@ -1147,7 +1151,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     setError("");
     try {
       await apiRequest<{ message: string }>(`/conversations/${conversationId}`, "DELETE");
-      setNotice(`${title} was removed from your chat list.`);
+      setNotice(`${title} and its old messages were removed from your view.`);
     } catch (requestError) {
       try {
         const refreshed = await apiRequest<Conversation[]>("/conversations", "GET");
@@ -1186,6 +1190,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       const created = await apiRequest<{ id: number }>("/conversations/direct", "POST", {
         contact_user_id: contact.user_id,
       });
+      locallyHiddenConversationIdsRef.current.delete(created.id);
       const updatedConversations = await apiRequest<Conversation[]>("/conversations", "GET");
       setConversations(updatedConversations);
       setActiveConversationId(created.id);
@@ -1532,6 +1537,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     const seen = new Set<number>();
     const combined: MessageSearchHit[] = [];
     for (const hit of [...remoteSearchHits, ...localMessageHits]) {
+      if (locallyHiddenConversationIdsRef.current.has(hit.conversation_id)) continue;
       if (unreadOnlyFilter) {
         const conv = conversations.find((item) => item.id === hit.conversation_id);
         if (!conv || conv.unread_count === 0) continue;
@@ -1545,6 +1551,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   })();
   const matchedConversationIdsFromMessages = new Set(mergedSearchHits.map((hit) => hit.conversation_id));
   const filteredConversations = conversations.filter((conversation) => {
+    if (locallyHiddenConversationIdsRef.current.has(conversation.id)) return false;
     if (unreadOnlyFilter && conversation.unread_count === 0) return false;
     if (!trimmedChatSearch) return true;
     return (

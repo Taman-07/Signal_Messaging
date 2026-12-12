@@ -131,6 +131,16 @@ class HiddenConversation(Base):
     hidden_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class ConversationHistoryClear(Base):
+    """The newest old message hidden from one user's cleared chat history."""
+
+    __tablename__ = "conversation_history_clears"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
+    cleared_through_message_id: Mapped[int] = mapped_column(default=0)
+
+
 class ConversationMember(Base):
     __tablename__ = "conversation_members"
     __table_args__ = (

@@ -33,7 +33,7 @@ A Signal-inspired full-stack messaging application built for the **Secure Messag
 - View recent conversations sorted by activity, last-message previews, and unread counts.
 - Start one-to-one chats and create named groups.
 - View group members; admins can add contacts and remove non-admin members.
-- Right-click a conversation to remove it from your own chat list; this does not delete the other participants' history.
+- Right-click a conversation to clear its existing messages from your own view and remove it from your chat list; other participants' history is preserved.
 
 ### Messaging and presence
 
@@ -181,6 +181,10 @@ erDiagram
     MESSAGES ||--o{ MESSAGE_RECEIPTS : tracks
     USERS ||--o{ MESSAGE_RECEIPTS : receives
     MESSAGES ||--o| MESSAGE_ATTACHMENTS : may_include
+    USERS ||--o{ HIDDEN_CONVERSATIONS : hides
+    CONVERSATIONS ||--o{ HIDDEN_CONVERSATIONS : hidden_from
+    USERS ||--o{ CONVERSATION_HISTORY_CLEARS : clears_for
+    CONVERSATIONS ||--o{ CONVERSATION_HISTORY_CLEARS : cleared_for
 ```
 
 | Table | Purpose and important fields |
@@ -194,6 +198,8 @@ erDiagram
 | `messages` | Conversation, sender, text/caption body, and UTC creation time. |
 | `message_receipts` | Composite `(message_id, user_id)` receipt row with delivered and read timestamps. |
 | `message_attachments` | One optional attachment per message: generated storage key, original display name, content type, and byte size. The file itself is on disk under `backend/uploads/`. |
+| `hidden_conversations` | Chats hidden from a particular user's conversation list until a new message or that user starts the conversation again. |
+| `conversation_history_clears` | Per-user clear marker. Messages up to the saved ID stay hidden from that user's chat, search, and export while remaining available to other participants. |
 
 Contacts are directional: adding a person to your contacts does not automatically add you to their list. Group membership is shared and stored in `conversation_members`. The creator is the group admin; other members have the `member` role.
 
@@ -212,7 +218,7 @@ Base URL for local development: `http://127.0.0.1:8000`. The browser uses the `s
 | `POST` | `/auth/logout` | End the session and clear the cookie. |
 | `GET`, `POST` | `/contacts` | List saved contacts or add a contact by username/phone. |
 | `GET` | `/conversations` | List the current user's conversations and unread counts. |
-| `DELETE` | `/conversations/{id}` | Hide the chat from the current user's list; shared history remains available to other participants. A new message makes it visible again. |
+| `DELETE` | `/conversations/{id}` | Hide the chat from the current user's list and clear their view of messages up to deletion time; shared history remains available to other participants. New messages can reopen the chat without restoring the cleared history. |
 | `POST` | `/conversations/direct` | Start or reopen a direct chat with a saved contact. |
 | `POST` | `/conversations/groups` | Create a named group; creator becomes admin. |
 | `GET` | `/conversations/{id}/messages` | Load history and mark eligible messages read. |

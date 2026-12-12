@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_db
@@ -22,6 +22,7 @@ from app.chat_schemas import (
 )
 from app.models import (
     Conversation,
+    ConversationHistoryClear,
     ConversationMember,
     Contact,
     HiddenConversation,
@@ -280,10 +281,25 @@ async def hide_conversation(
 ) -> dict[str, str]:
     """Hide one chat from this user's list without deleting anyone's messages."""
     require_member(db, conversation_id, current_user.id)
+    latest_message_id = db.query(func.max(Message.id)).filter_by(conversation_id=conversation_id).scalar() or 0
+    history_clear = db.get(ConversationHistoryClear, (current_user.id, conversation_id))
+    if history_clear is None:
+        db.add(
+            ConversationHistoryClear(
+                user_id=current_user.id,
+                conversation_id=conversation_id,
+                cleared_through_message_id=latest_message_id,
+            )
+        )
+    else:
+        history_clear.cleared_through_message_id = max(
+            history_clear.cleared_through_message_id,
+            latest_message_id,
+        )
     hidden = db.get(HiddenConversation, (current_user.id, conversation_id))
     if hidden is None:
         db.add(HiddenConversation(user_id=current_user.id, conversation_id=conversation_id))
-        db.commit()
+    db.commit()
     await publish_conversation_hidden(db, current_user.id, conversation_id)
     return {"message": "Chat deleted from your list."}
 
@@ -339,6 +355,10 @@ def list_conversations(
         hidden.conversation_id
         for hidden in db.query(HiddenConversation).filter_by(user_id=current_user.id).all()
     }
+    history_clear_ids = {
+        clear.conversation_id: clear.cleared_through_message_id
+        for clear in db.query(ConversationHistoryClear).filter_by(user_id=current_user.id).all()
+    }
     summaries: list[ConversationSummary] = []
 
     for membership in memberships:
@@ -347,7 +367,10 @@ def list_conversations(
             continue
         last_message = (
             db.query(Message)
-            .filter_by(conversation_id=conversation.id)
+            .filter(
+                Message.conversation_id == conversation.id,
+                Message.id > history_clear_ids.get(conversation.id, 0),
+            )
             .order_by(Message.created_at.desc(), Message.id.desc())
             .first()
         )
@@ -382,6 +405,7 @@ def list_conversations(
         unread_query = db.query(Message).filter(
             Message.conversation_id == conversation.id,
             Message.sender_id != current_user.id,
+            Message.id > history_clear_ids.get(conversation.id, 0),
         )
         if membership.last_read_message_id is not None:
             unread_query = unread_query.filter(Message.id > membership.last_read_message_id)
@@ -441,6 +465,11 @@ def search_messages(
     if not memberships:
         return []
 
+    history_clear_ids = {
+        clear.conversation_id: clear.cleared_through_message_id
+        for clear in db.query(ConversationHistoryClear).filter_by(user_id=current_user.id).all()
+    }
+
     conversation_meta: dict[int, tuple[str, str, str | None]] = {}
     for membership in memberships:
         conversation = membership.conversation
@@ -461,7 +490,13 @@ def search_messages(
         db.query(Message)
         .outerjoin(MessageAttachment)
         .filter(
-            Message.conversation_id.in_(list(conversation_meta.keys())),
+            or_(*[
+                and_(
+                    Message.conversation_id == conversation_id,
+                    Message.id > history_clear_ids.get(conversation_id, 0),
+                )
+                for conversation_id in conversation_meta
+            ]),
             or_(
                 Message.body.ilike(pattern),
                 MessageAttachment.file_name.ilike(pattern),
@@ -503,9 +538,14 @@ async def list_messages(
 ) -> list[MessagePublic]:
     """Load a chat's history and mark its messages as read by this user."""
     membership = require_member(db, conversation_id, current_user.id)
+    history_clear = db.get(ConversationHistoryClear, (current_user.id, conversation_id))
+    cleared_through_message_id = history_clear.cleared_through_message_id if history_clear else 0
     messages = (
         db.query(Message)
-        .filter_by(conversation_id=conversation_id)
+        .filter(
+            Message.conversation_id == conversation_id,
+            Message.id > cleared_through_message_id,
+        )
         .order_by(Message.created_at, Message.id)
         .all()
     )
@@ -664,6 +704,9 @@ def get_attachment(
 ) -> FileResponse:
     """Return an attachment only to a current member of its conversation."""
     require_member(db, conversation_id, current_user.id)
+    history_clear = db.get(ConversationHistoryClear, (current_user.id, conversation_id))
+    if history_clear is not None and message_id <= history_clear.cleared_through_message_id:
+        raise HTTPException(status_code=404, detail="Attachment not found.")
     message = (
         db.query(Message)
         .filter_by(id=message_id, conversation_id=conversation_id)
