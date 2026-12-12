@@ -2500,3 +2500,148 @@ body { background: #fff; }
     display: grid;
   }
 }
+
+/* Common groups summary and drop-up selector in chat hero card */
+.chatHeroCommonGroups {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  margin-top: 2px;
+}
+.chatHeroCommonGroups .chatHeroSubtitle {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.commonGroupsSummary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.commonGroupChip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 170px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background .14s ease, color .14s ease;
+}
+.commonGroupChip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.commonGroupChip:hover {
+  background: rgba(44, 107, 237, 0.1);
+  color: #1659d1;
+}
+.commonGroupsToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid #d9e1ee;
+  border-radius: 999px;
+  background: #f3f6fb;
+  color: #26406b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  transition: background .15s ease, border-color .15s ease;
+}
+.commonGroupsToggle:hover {
+  background: #e7eef9;
+  border-color: #c2d1e8;
+}
+.commonGroupsToggle svg {
+  transition: transform .16s ease;
+}
+.commonGroupsToggleOpen svg {
+  transform: rotate(180deg);
+}
+.commonGroupsDropdown {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 6px;
+  border: 1px solid #e3e8f1;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(21, 36, 59, 0.08);
+  text-align: left;
+}
+.commonGroupOption {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #1e293b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  text-align: left;
+}
+.commonGroupOption:hover {
+  background: #f1f5fb;
+}
+.commonGroupOption .avatar {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  margin-bottom: 0;
+  font-size: 10px;
+}
+.commonGroupOption > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.commonGroupOption > span:last-child {
+  color: #8895a8;
+  font-size: 15px;
+}
+
+.themeDark .commonGroupChip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f3f6;
+}
+.themeDark .commonGroupsToggle {
+  border-color: #36363c;
+  background: #27272b;
+  color: #e4e4ec;
+}
+.themeDark .commonGroupsToggle:hover {
+  border-color: #4b4b53;
+  background: #313136;
+}
+.themeDark .commonGroupsDropdown {
+  border-color: #313136;
+  background: #1f1f22;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+}
+.themeDark .commonGroupOption {
+  color: #f0f0f5;
+}
+.themeDark .commonGroupOption:hover {
+  background: #2b2b30;
+}
+.themeDark .commonGroupOption > span:last-child {
+  color: #9c9ca6;
+}

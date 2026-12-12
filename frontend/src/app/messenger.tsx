@@ -273,7 +273,6 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [activePage, setActivePage] = useState<WorkspacePage>("chats");
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
   const [mobileSettingsDetailOpen, setMobileSettingsDetailOpen] = useState(false);
-  const [navExpanded, setNavExpanded] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(320);
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
@@ -303,6 +302,9 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [showConversationDetails, setShowConversationDetails] = useState(false);
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
+  const [groupMembersById, setGroupMembersById] = useState<Record<number, GroupMember[]>>({});
+  const [loadingCommonGroups, setLoadingCommonGroups] = useState(false);
+  const [commonGroupsExpanded, setCommonGroupsExpanded] = useState(false);
   const [groupAddMemberIds, setGroupAddMemberIds] = useState<number[]>([]);
   const [loadingGroupMembers, setLoadingGroupMembers] = useState(false);
   const [addingGroupMembers, setAddingGroupMembers] = useState(false);
@@ -507,6 +509,12 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           }).catch(() => setError("Could not refresh conversations after the group changed."));
           if (activeConversationIdRef.current === changedConversationId) {
             void loadGroupMembers(changedConversationId);
+          } else {
+            void apiRequest<GroupMember[]>(`/conversations/${changedConversationId}/members`, "GET")
+              .then((members) => {
+                setGroupMembersById((current) => ({ ...current, [changedConversationId]: members }));
+              })
+              .catch(() => undefined);
           }
         } else if (event.type === "conversation_removed" && event.conversation_id !== undefined) {
           const removedConversationId = event.conversation_id;
@@ -893,11 +901,57 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     }
   }
 
+  useEffect(() => {
+    setCommonGroupsExpanded(false);
+  }, [activeConversationId]);
+
+  const groupIdsKey = conversations
+    .filter((conversation) => conversation.conversation_type === "group")
+    .map((conversation) => conversation.id)
+    .join(",");
+
+  useEffect(() => {
+    const groupIds = groupIdsKey ? groupIdsKey.split(",").map(Number) : [];
+    if (groupIds.length === 0) {
+      setGroupMembersById({});
+      setLoadingCommonGroups(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingCommonGroups(true);
+    void Promise.all(
+      groupIds.map(async (groupId) => {
+        try {
+          const members = await apiRequest<GroupMember[]>(`/conversations/${groupId}/members`, "GET");
+          return [groupId, members] as const;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((results) => {
+      if (cancelled) return;
+      const nextMap: Record<number, GroupMember[]> = {};
+      for (const entry of results) {
+        if (entry) {
+          nextMap[entry[0]] = entry[1];
+        }
+      }
+      setGroupMembersById((current) => ({ ...current, ...nextMap }));
+      setLoadingCommonGroups(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [groupIdsKey]);
+
   async function loadGroupMembers(conversationId: number) {
     setLoadingGroupMembers(true);
     try {
       const members = await apiRequest<GroupMember[]>(`/conversations/${conversationId}/members`, "GET");
       setGroupMembers(members);
+      setGroupMembersById((current) => ({ ...current, [conversationId]: members }));
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not load group members.");
     } finally {
@@ -928,6 +982,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         { member_ids: groupAddMemberIds },
       );
       setGroupMembers(updatedMembers);
+      setGroupMembersById((current) => ({ ...current, [activeConversation.id]: updatedMembers }));
       setGroupAddMemberIds([]);
       const updatedConversations = await apiRequest<Conversation[]>("/conversations", "GET");
       conversationsRef.current = updatedConversations;
@@ -949,7 +1004,11 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         `/conversations/${activeConversation.id}/members/${member.user_id}`,
         "DELETE",
       );
-      setGroupMembers((current) => current.filter((item) => item.user_id !== member.user_id));
+      setGroupMembers((current) => {
+        const next = current.filter((item) => item.user_id !== member.user_id);
+        setGroupMembersById((map) => ({ ...map, [activeConversation.id]: next }));
+        return next;
+      });
       setNotice(`${member.display_name} was removed from the group.`);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not remove this member.");
@@ -1130,6 +1189,14 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const groupConversations = conversations.filter(
     (conversation) => conversation.conversation_type === "group",
   );
+  const commonGroups = activeConversation?.conversation_type === "direct" && activeConversation.peer_user_id != null
+    ? groupConversations.filter((group) =>
+        (groupMembersById[group.id] ?? []).some((member) => member.user_id === activeConversation.peer_user_id),
+      )
+    : [];
+  const activeGroupMemberCount = activeConversation?.conversation_type === "group"
+    ? groupMembersById[activeConversation.id]?.length
+    : undefined;
   const filteredGroups = groupConversations.filter((conversation) =>
     conversation.title.toLowerCase().includes(groupSearch.toLowerCase()),
   );
@@ -1166,28 +1233,16 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   }, [resolvedTheme]);
 
   const shellStyle = {
-    "--rail-width": navExpanded ? "184px" : "64px",
+    "--rail-width": "64px",
     "--sidebar-width": `${sidebarWidth}px`,
   } as CSSProperties;
 
   return (
     <main
-      className={`messengerShell ${resolvedTheme === "dark" ? "themeDark" : "themeLight"} ${navExpanded ? "navExpanded" : "navCollapsed"} ${activePage === "settings" ? "messengerShellSettings" : ""} ${isResizingSidebar ? "isResizing" : ""}`}
+      className={`messengerShell ${resolvedTheme === "dark" ? "themeDark" : "themeLight"} ${activePage === "settings" ? "messengerShellSettings" : ""} ${isResizingSidebar ? "isResizing" : ""}`}
       style={shellStyle}
     >
       <nav className="navRail" aria-label="Main navigation">
-        <button
-          className="railToggleButton"
-          type="button"
-          title={navExpanded ? "Collapse sidebar" : "Expand sidebar"}
-          aria-label={navExpanded ? "Collapse sidebar" : "Expand sidebar"}
-          aria-expanded={navExpanded}
-          onClick={() => setNavExpanded((open) => !open)}
-        >
-          <span><AppIcon name="menu" size={20} /></span>
-          {navExpanded && <strong>Signal</strong>}
-        </button>
-
         <div className="navItems">
           {([
             ["chats", "chat", "Chats"],
@@ -1203,7 +1258,6 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
               onClick={() => { setActivePage(page); setMobileChatOpen(false); setNotice(""); }}
             >
               <span><AppIcon name={icon} size={20} /></span>
-              {navExpanded && <span className="navLabel">{label}</span>}
             </button>
           ))}
         </div>
@@ -1224,17 +1278,6 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
             }}
           >
             <span><AppIcon name="settings" size={20} /></span>
-            {navExpanded && <span className="navLabel">Settings</span>}
-          </button>
-
-          <button className="accountButton" type="button" title={`${user.display_name} · Click to log out`} onClick={onLogout}>
-            <Avatar name={user.display_name} url={user.avatar_url} />
-            {navExpanded && (
-              <span>
-                <strong>{user.display_name}</strong>
-                <small>{user.username ? `@${user.username}` : "Log out"}</small>
-              </span>
-            )}
           </button>
         </div>
       </nav>
@@ -1352,14 +1395,86 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                   <span>{activeConversation.title}</span>
                   <span aria-hidden="true">›</span>
                 </button>
-                <p className="chatHeroSubtitle">
-                  <span className="noticeShield" aria-hidden="true">✓</span>
-                  <span>
-                    {activeConversation.conversation_type === "group"
-                      ? "Group conversation · Encryption simulated"
-                      : "Private demo conversation · Encryption simulated"}
-                  </span>
-                </p>
+                {activeConversation.conversation_type === "group" ? (
+                  <p className="chatHeroSubtitle">
+                    <AppIcon name="group" size={14} />
+                    <span>
+                      {activeGroupMemberCount !== undefined
+                        ? `${activeGroupMemberCount} ${activeGroupMemberCount === 1 ? "member" : "members"} in this group`
+                        : "Group conversation"}
+                    </span>
+                  </p>
+                ) : (
+                  <div className="chatHeroCommonGroups">
+                    <div className="chatHeroSubtitle">
+                      <AppIcon name="group" size={14} />
+                      {loadingCommonGroups && groupConversations.length > 0 && Object.keys(groupMembersById).length === 0 ? (
+                        <span>Checking groups in common…</span>
+                      ) : commonGroups.length === 0 ? (
+                        <span>No groups in common</span>
+                      ) : commonGroups.length === 1 ? (
+                        <button
+                          className="commonGroupChip"
+                          type="button"
+                          onClick={() => {
+                            setActiveConversationId(commonGroups[0].id);
+                            setNotice("");
+                          }}
+                          title={`Open ${commonGroups[0].title}`}
+                        >
+                          <span>In common: {commonGroups[0].title}</span>
+                        </button>
+                      ) : (
+                        <div className="commonGroupsSummary">
+                          <button
+                            className="commonGroupChip"
+                            type="button"
+                            onClick={() => {
+                              setActiveConversationId(commonGroups[0].id);
+                              setNotice("");
+                            }}
+                            title={`Open ${commonGroups[0].title}`}
+                          >
+                            <span>{commonGroups[0].title}</span>
+                          </button>
+                          <button
+                            className={`commonGroupsToggle ${commonGroupsExpanded ? "commonGroupsToggleOpen" : ""}`}
+                            type="button"
+                            aria-expanded={commonGroupsExpanded}
+                            onClick={() => setCommonGroupsExpanded((open) => !open)}
+                            title={commonGroupsExpanded ? "Hide common groups" : "Show all common groups"}
+                          >
+                            <span>+{commonGroups.length - 1} {commonGroups.length - 1 === 1 ? "grp" : "grps"}</span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="m18 15-6-6-6 6" />
+                            </svg>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {commonGroups.length > 1 && commonGroupsExpanded && (
+                      <div className="commonGroupsDropdown" role="region" aria-label="Groups in common">
+                        {commonGroups.map((group) => (
+                          <button
+                            key={group.id}
+                            className="commonGroupOption"
+                            type="button"
+                            onClick={() => {
+                              setActiveConversationId(group.id);
+                              setCommonGroupsExpanded(false);
+                              setNotice("");
+                            }}
+                          >
+                            <Avatar name={group.title} url={group.avatar_url} />
+                            <span>{group.title}</span>
+                            <span aria-hidden="true">›</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {loadingMessages ? (

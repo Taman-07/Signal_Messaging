@@ -1,4 +1,4 @@
-# Signal Messaging App
+ÿþ# Signal Messaging App
 
 A Signal-inspired full-stack messaging application built for the **Secure Messaging Platform (Signal Clone)** SDE assignment. It demonstrates account onboarding, contact management, direct and group chats, real-time messaging, delivery/read indicators, presence, attachments, emoji, and privacy and appearance settings.
 
@@ -249,7 +249,7 @@ Receipt state is calculated from the database: a message is delivered when all c
 - **Calls and other Signal services:** Voice/video calling controls are placeholders. Stories and linked devices are not implemented.
 - **Optional assignment bonuses:** Emoji insertion, dark mode, and responsive layouts are included. Reactions, reply/quoted messages, disappearing messages, and keyboard shortcuts are not included. Attachments are included with the limits above.
 - **Design:** The interface is Signal-inspired and follows its chat patterns and blue/white visual direction; it is an original implementation rather than a pixel-perfect copy.
-- **Production hardening:** The local cookie is configured for HTTP development (`secure=False`) and the fixed OTP is intentionally insecure. Use HTTPS, secure cookies, a real verification provider, stricter deployment CORS, and appropriate persistent storage before any public deployment.
+- **Production hardening:** The local cookie is configured for HTTP development (`secure=False`and the fixed OTP is intentionally insecure. Use HTTPS, secure cookies, a real verification provider, stricter deployment CORS, and appropriate persistent storage before any public deployment.
 
 ## Assignment checklist
 
