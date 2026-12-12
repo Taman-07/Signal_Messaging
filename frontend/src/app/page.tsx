@@ -198,6 +198,7 @@ export default function HomePage() {
               <path d="M48 9c-21.5 0-39 16.3-39 36.4 0 7.1 2.2 13.8 6.1 19.4L10 83l19.5-5.1A41 41 0 0 0 48 81.8c21.5 0 39-16.3 39-36.4S69.5 9 48 9Z" />
               <path className="landingSignalDash" d="M48 3c-25 0-45 18.9-45 42.4 0 8.2 2.5 15.8 7 22.3L4 89l26.1-6.8a47.4 47.4 0 0 0 17.9 3.5c25 0 45-18.9 45-42.3S73 3 48 3Z" />
             </svg>
+            <span className="landingSignalLetter">S</span>
           </div>
           <p className="landingEyebrow">SIGNAL MESSENGER</p>
           <h1 id="landing-title">Welcome to Signal</h1>
@@ -220,8 +221,8 @@ export default function HomePage() {
 
           <button className="landingStart" type="button" onClick={() => setScreen("identifier")}>
             <span className="landingDevices" aria-hidden="true">
-              <span className="landingLaptop"><span className="landingMiniMark">s</span></span>
-              <span className="landingPhone"><span className="landingMiniMark">s</span></span>
+              <span className="landingLaptop"><span className="landingMiniMark">S</span></span>
+              <span className="landingPhone"><span className="landingMiniMark">S</span></span>
             </span>
             <span className="landingStartCopy">
               <strong>Get started</strong>
@@ -247,7 +248,7 @@ export default function HomePage() {
           </button>
         )}
         <div className="brandMark" aria-hidden="true">
-          <span />
+          <span>S</span>
         </div>
         <p className="eyebrow">SIGNAL MESSENGER</p>
         <h1>{title}</h1>

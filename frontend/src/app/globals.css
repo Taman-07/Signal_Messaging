@@ -3532,6 +3532,85 @@ textarea {
 .themeDark .groupCreateContacts .memberChoice input:checked { border-color: #3985ef; background: #3985ef; }
 .themeDark .groupContactEmpty { border-color: #34445d; color: #a4b2c7; }
 .themeDark .groupCreateFooter { border-color: #34445d; }
+
+/* Welcome and account screens: shared Signal mark and system dark theme. */
+.landingSignalMark { position: relative; }
+.landingSignalLetter {
+  position: absolute;
+  inset: 18% 18% 22% 18%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(43px, 7vw, 62px);
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(12, 54, 152, .15);
+}
+.brandMark { width: 48px; height: 48px; border-radius: 50%; }
+.authCard .brandMark span {
+  z-index: 1;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+.landingMiniMark { font-family: Georgia, "Times New Roman", serif; }
+.authCard { width: min(100%, 540px); padding: 48px 52px 38px; border-radius: 30px; }
+.authCard .brandMark { margin-bottom: 17px; }
+.authCard .eyebrow { font-size: 12px; }
+.authCard h1 { font-size: clamp(32px, 5vw, 40px); }
+.authCard .intro { margin: 14px 0 38px; font-size: 16px; }
+.authCard .formStack { gap: 13px; }
+.authCard .formStack label { font-size: 14px; }
+.authCard .formStack input { height: 60px; padding: 0 17px; border-radius: 14px; font-size: 16px; }
+.authCard .primaryButton { min-height: 61px; border-radius: 14px; font-size: 16px; }
+.authCard .textButton { font-size: 13px; }
+.authBackButton { top: 24px; left: 24px; font-size: 14px !important; }
+
+@media (max-width: 560px) {
+  .authCard { padding: 54px 24px 30px; border-radius: 24px; }
+  .authCard .intro { margin-bottom: 29px; }
+  .authBackButton { top: 16px; left: 16px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; }
+  .pageShell {
+    background: radial-gradient(ellipse at 50% 8%, rgba(42, 74, 128, .25), transparent 44%),
+      linear-gradient(145deg, #11151d 0%, #171d28 55%, #11151c 100%);
+    color: #f1f5fb;
+  }
+  .landingShell { background: #11151c; }
+  .landingCard h1 { color: #f5f7fb; }
+  .landingTagline, .landingFeature p { color: #c0c9d7; }
+  .landingFeature > span { color: #edf2fa; }
+  .landingFeature + .landingFeature { border-color: #303846; }
+  .landingStart { border-color: #2d4569; background: linear-gradient(110deg, #1c2a40, #202f49); color: #f1f5fb; }
+  .landingStart:hover { border-color: #4775bb; box-shadow: 0 14px 30px rgba(0, 0, 0, .25); }
+  .landingStartCopy strong { color: #f2f6fc; }
+  .landingStartCopy > span { color: #c0cbda; }
+  .landingLaptop, .landingPhone { border-color: #aab6c8; background: #141a24; }
+  .landingLaptop::after { background: #738196; }
+  .landingFooter, .pageFooter { color: #8f9bad; }
+  .authCard { border-color: #303847; background: rgba(25, 31, 42, .96); box-shadow: 0 26px 80px rgba(0, 0, 0, .32); }
+  .authCard h1 { color: #f3f6fb; }
+  .authCard .intro { color: #aeb9c9; }
+  .authCard .formStack label { color: #d3dbe7; }
+  .authCard .formStack input { border-color: #3c4758; background: #151b25; color: #f1f5fb; }
+  .authCard .formStack input::placeholder { color: #8693a5; }
+  .authCard .textButton { color: #aebbd0; }
+  .authCard .textButton:hover { color: #86b5ff; }
+  .noticeMessage { background: #1d2b3e; color: #c2d9f8; }
+  .errorMessage { background: #3a2428; color: #ffb5b5; }
+}
+
 @media (max-width: 560px) {
   .groupCreateModal { gap: 15px; padding: 20px; border-radius: 20px; }
   .groupCreateIcon { width: 42px; height: 42px; flex-basis: 42px; border-radius: 14px; }
