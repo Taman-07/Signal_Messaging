@@ -314,6 +314,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [profileUsername, setProfileUsername] = useState(user.username ?? "");
   const [profileAbout, setProfileAbout] = useState(user.about ?? "");
   const [profileAvatarUrl, setProfileAvatarUrl] = useState(user.avatar_url ?? "");
+  const [profileAvatarFailed, setProfileAvatarFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loadingConversations, setLoadingConversations] = useState(true);
@@ -1043,6 +1044,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     setProfileUsername(user.username ?? "");
     setProfileAbout(user.about ?? "");
     setProfileAvatarUrl(user.avatar_url ?? "");
+    setProfileAvatarFailed(false);
     setShowProfileModal(true);
   }
 
@@ -1856,14 +1858,122 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       </div>}
 
       {showProfileModal && <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowProfileModal(false); }}>
-        <form className="groupModal profileModal" onSubmit={handleSaveProfile}>
-          <div className="modalHeader"><div><p className="panelEyebrow">YOUR ACCOUNT</p><h2>Edit Profile</h2></div><button type="button" aria-label="Close" onClick={() => setShowProfileModal(false)}>×</button></div>
-          <label className="fieldLabel">Display name<input required maxLength={80} value={profileDisplayName} onChange={(event) => setProfileDisplayName(event.target.value)} /></label>
-          <label className="fieldLabel">Username<input maxLength={40} pattern="[a-zA-Z0-9_.]{3,40}" placeholder="letters, numbers, dots, underscores" value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} /></label>
-          <label className="fieldLabel">About<textarea maxLength={160} rows={3} placeholder="A short note about you" value={profileAbout} onChange={(event) => setProfileAbout(event.target.value)} /></label>
-          <label className="fieldLabel">Avatar image URL<input type="url" maxLength={500} placeholder="https://example.com/photo.jpg" value={profileAvatarUrl} onChange={(event) => setProfileAvatarUrl(event.target.value)} /></label>
-          {user.phone_number && <p className="profilePhoneNote">Phone number: {user.phone_number} · phone editing is not enabled in this demo.</p>}
-          <div className="modalActions"><button className="secondaryButton" type="button" onClick={() => setShowProfileModal(false)}>Cancel</button><button className="primaryButton" type="submit" disabled={savingProfile || !profileDisplayName.trim()}>{savingProfile ? "Saving…" : "Save changes"}</button></div>
+        <form className="groupModal profileModal profileModalModern" onSubmit={handleSaveProfile}>
+          <div className="profileBanner">
+            <div className="profileBannerTop">
+              <p className="panelEyebrow">YOUR ACCOUNT</p>
+              <button className="profileCloseButton" type="button" aria-label="Close" onClick={() => setShowProfileModal(false)}>×</button>
+            </div>
+            <h2>Edit Profile</h2>
+          </div>
+
+          <div className="profilePreviewCard">
+            <div className="profilePreviewAvatarWrap">
+              {profileAvatarUrl.trim() && !profileAvatarFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  className="avatar profilePreviewAvatar"
+                  src={profileAvatarUrl.trim()}
+                  alt=""
+                  onError={() => setProfileAvatarFailed(true)}
+                />
+              ) : (
+                <div className="avatar avatarFallback profilePreviewAvatar" aria-hidden="true">
+                  {initials(profileDisplayName || user.display_name)}
+                </div>
+              )}
+              <span className="profileOnlineBadge" aria-hidden="true" />
+            </div>
+            <div className="profilePreviewText">
+              <strong>{profileDisplayName.trim() || "Your name"}</strong>
+              <span>{profileUsername.trim() ? `@${profileUsername.trim()}` : "Add a username"}</span>
+              <small>{profileAbout.trim() || "Add a short bio so friends recognize you."}</small>
+            </div>
+          </div>
+
+          <div className="profileFormFields">
+            <div className="profileFieldGrid">
+              <label className="fieldLabel">
+                <span>Display name</span>
+                <input
+                  required
+                  maxLength={80}
+                  placeholder="Your display name"
+                  value={profileDisplayName}
+                  onChange={(event) => setProfileDisplayName(event.target.value)}
+                />
+              </label>
+
+              <label className="fieldLabel">
+                <span>Username</span>
+                <div className="inputAdornmentWrap">
+                  <span className="inputPrefix" aria-hidden="true">@</span>
+                  <input
+                    maxLength={40}
+                    pattern="[a-zA-Z0-9_.]{3,40}"
+                    placeholder="letters, numbers, dots"
+                    value={profileUsername}
+                    onChange={(event) => setProfileUsername(event.target.value)}
+                  />
+                </div>
+              </label>
+            </div>
+
+            <label className="fieldLabel">
+              <span className="fieldLabelRow">
+                <span>About</span>
+                <small>{profileAbout.length}/160</small>
+              </span>
+              <textarea
+                maxLength={160}
+                rows={3}
+                placeholder="A short note about you"
+                value={profileAbout}
+                onChange={(event) => setProfileAbout(event.target.value)}
+              />
+            </label>
+
+            <label className="fieldLabel">
+              <span className="fieldLabelRow">
+                <span>Avatar image URL</span>
+                {profileAvatarUrl.trim() && (
+                  <button
+                    className="inlineClearLink"
+                    type="button"
+                    onClick={() => {
+                      setProfileAvatarUrl("");
+                      setProfileAvatarFailed(false);
+                    }}
+                  >
+                    Clear photo
+                  </button>
+                )}
+              </span>
+              <input
+                type="url"
+                maxLength={500}
+                placeholder="https://example.com/photo.jpg"
+                value={profileAvatarUrl}
+                onChange={(event) => {
+                  setProfileAvatarUrl(event.target.value);
+                  setProfileAvatarFailed(false);
+                }}
+              />
+            </label>
+
+            {user.phone_number && (
+              <div className="profilePhonePill">
+                <AppIcon name="privacy" size={14} />
+                <span>{user.phone_number}</span>
+                <small>Verified · Read-only in demo</small>
+              </div>
+            )}
+          </div>
+
+          <div className="modalActions profileModalActions">
+            <button className="secondaryButton profileActionBtn" type="button" onClick={() => setShowProfileModal(false)}>Cancel</button>
+            <button className="primaryButton profileActionBtn" type="submit" disabled={savingProfile || !profileDisplayName.trim()}>{savingProfile ? "Saving…" : "Save changes"}</button>
+          </div>
         </form>
       </div>}
 
