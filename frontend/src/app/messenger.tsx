@@ -4,11 +4,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type User = {
   id: number;
-  username?: string | null;
-  phone_number?: string | null;
+  username: string | null;
+  phone_number: string | null;
   display_name: string;
   avatar_url: string | null;
-  about?: string | null;
+  about: string | null;
 };
 
 type WorkspacePage = "chats" | "contacts" | "groups" | "settings";
@@ -65,8 +65,9 @@ type MessengerProps = {
   onLogout: () => void;
 };
 
-type IconName = "chat" | "contact" | "group" | "settings" | "search" | "compose" | "attachment" | "phone" | "video" | "account" | "shield" | "bell" | "appearance" | "storage";
+type IconName = "chat" | "contact" | "group" | "settings" | "search" | "compose" | "attachment" | "phone" | "video" | "more" | "account" | "shield" | "bell" | "appearance" | "moon" | "monitor" | "storage";
 type SettingsSection = "account" | "privacy" | "notifications" | "appearance" | "storage";
+type ThemePreference = "light" | "dark" | "system";
 
 type UserPreferences = {
   show_online_status: boolean;
@@ -74,7 +75,7 @@ type UserPreferences = {
   notifications_enabled: boolean;
   message_notifications: boolean;
   group_notifications: boolean;
-  theme: "light" | "dark";
+  theme: ThemePreference;
 };
 
 type StorageSummary = {
@@ -93,10 +94,13 @@ const iconPaths: Record<IconName, string> = {
   attachment: "m21.4 11.1-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5",
   phone: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.8L7.7 9.6a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 1.8-.6l2.8.5a2 2 0 0 1 1.7 2.7Z",
   video: "M15 10l5-3v10l-5-3M3 6h12v12H3z",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
   shield: "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z M9 12l2 2 4-4",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4",
   appearance: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+  moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z",
+  monitor: "M3 5h18v12H3zM8 21h8M12 17v4",
   storage: "M4 4h16v16H4zM8 8h8v8H8zM8 2v4M16 2v4M8 18v4M16 18v4",
 };
 
@@ -193,6 +197,16 @@ function formatFileSize(value: number | null | undefined): string {
     : `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const THEME_STORAGE_KEY = "signal-theme-preference";
+const EMOJI_ONLY_PATTERN = new RegExp("^[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]+$", "u");
+
+function isEmojiOnlyMessage(message: ChatMessage): boolean {
+  if (message.attachment_name || message.attachment_url) return false;
+  const trimmed = message.body.trim();
+  if (!trimmed || trimmed.length > 18) return false;
+  return EMOJI_ONLY_PATTERN.test(trimmed);
+}
+
 function messagePreview(message: ChatMessage): string {
   return message.body || (message.attachment_name ? `📎 ${message.attachment_name}` : "Attachment");
 }
@@ -228,6 +242,8 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [activePage, setActivePage] = useState<WorkspacePage>("chats");
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
+  const [cachedTheme, setCachedTheme] = useState<ThemePreference>("dark");
+  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [storageSummary, setStorageSummary] = useState<StorageSummary | null>(null);
   const [loadingStorage, setLoadingStorage] = useState(false);
@@ -309,6 +325,21 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   }, []);
 
   useEffect(() => {
+    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
+      setCachedTheme(savedTheme);
+    }
+
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    setSystemPrefersDark(mediaQuery.matches);
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      setSystemPrefersDark(event.matches);
+    };
+    mediaQuery.addEventListener("change", handleMediaChange);
+    return () => mediaQuery.removeEventListener("change", handleMediaChange);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     async function loadPreferences() {
       try {
@@ -316,6 +347,8 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         if (!cancelled) {
           preferencesRef.current = saved;
           setPreferences(saved);
+          setCachedTheme(saved.theme);
+          window.localStorage.setItem(THEME_STORAGE_KEY, saved.theme);
         }
       } catch (requestError) {
         if (!cancelled) setError(requestError instanceof Error ? requestError.message : "Could not load settings.");
@@ -327,6 +360,10 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
 
   useEffect(() => {
     preferencesRef.current = preferences;
+    if (preferences) {
+      setCachedTheme(preferences.theme);
+      window.localStorage.setItem(THEME_STORAGE_KEY, preferences.theme);
+    }
   }, [preferences]);
 
   useEffect(() => {
@@ -1003,8 +1040,17 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
             ? formatLastSeen(activePeerLastSeen)
             : "Offline";
 
+  const activeThemeSetting = preferences?.theme ?? cachedTheme;
+  const resolvedTheme: "light" | "dark" = activeThemeSetting === "system"
+    ? (systemPrefersDark ? "dark" : "light")
+    : activeThemeSetting;
+
+  useEffect(() => {
+    document.documentElement.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme]);
+
   return (
-    <main className={`messengerShell ${preferences?.theme === "dark" ? "themeDark" : ""}`}>
+    <main className={`messengerShell ${resolvedTheme === "dark" ? "themeDark" : "themeLight"}`}>
       <nav className="navRail" aria-label="Main navigation">
         <div className="railBrand"><span className="brandMark">s</span><strong>Signal</strong></div>
         <div className="navItems">
@@ -1118,21 +1164,30 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                 </p>
               </div>
               <div className="chatHeaderActions">
-                <button type="button" title="Search in chat" aria-label="Search in chat" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(""); }}><AppIcon name="search" /></button>
-                <button type="button" title="Voice call" aria-label="Voice call" onClick={() => setNotice("Voice calls are not connected in this demo yet.")}><AppIcon name="phone" /></button>
                 <button type="button" title="Video call" aria-label="Video call" onClick={() => setNotice("Video calls are not connected in this demo yet.")}><AppIcon name="video" /></button>
-                <button type="button" title="Conversation details" aria-label="Conversation details" onClick={() => void openConversationDetails()}>•••</button>
+                <button type="button" title="Voice call" aria-label="Voice call" onClick={() => setNotice("Voice calls are not connected in this demo yet.")}><AppIcon name="phone" /></button>
+                <button type="button" title="Search in chat" aria-label="Search in chat" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(""); }}><AppIcon name="search" /></button>
+                <button type="button" title="Conversation details" aria-label="Conversation details" onClick={() => void openConversationDetails()}><AppIcon name="more" /></button>
               </div>
             </header>
 
             {messageSearchOpen && <label className="chatSearchBar"><AppIcon name="search" size={17} /><input autoFocus value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder="Search messages in this chat…" aria-label="Search messages in this chat"/><button type="button" onClick={() => { setMessageSearchOpen(false); setMessageSearch(""); }} aria-label="Close message search">×</button></label>}
 
             <div className="messageArea">
-              <div className="conversationNotice">
-                <span className="noticeShield" aria-hidden="true">✓</span>
-                <span>Private demo conversation</span>
-                <span className="noticeDot">·</span>
-                <span>Encryption is simulated</span>
+              <div className="chatHeroCard">
+                <Avatar name={activeConversation.title} url={activeConversation.avatar_url} />
+                <button className="chatHeroTitle" type="button" onClick={() => void openConversationDetails()}>
+                  <span>{activeConversation.title}</span>
+                  <span aria-hidden="true">›</span>
+                </button>
+                <p className="chatHeroSubtitle">
+                  <span className="noticeShield" aria-hidden="true">✓</span>
+                  <span>
+                    {activeConversation.conversation_type === "group"
+                      ? "Group conversation · Encryption simulated"
+                      : "Private demo conversation · Encryption simulated"}
+                  </span>
+                </p>
               </div>
 
               {loadingMessages ? (
@@ -1147,15 +1202,16 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                 <div className="emptyChatState">No messages match that search.</div>
               ) : (
                 <div className="messageList">
-                  <div className="historyDivider"><span>MESSAGE HISTORY</span></div>
+                  <div className="historyDivider"><span>Today</span></div>
                   {filteredMessages.map((message) => {
                     const isMine = message.sender_id === user.id;
+                    const emojiOnly = isEmojiOnlyMessage(message);
                     return (
                       <div className={`messageLine ${isMine ? "messageLineMine" : ""}`} key={message.id}>
                         {!isMine && activeConversation.conversation_type === "group" && (
                           <span className="messageSender">{message.sender_name}</span>
                         )}
-                        <div className={`messageBubble ${isMine ? "messageBubbleMine" : ""}`}>
+                        <div className={`messageBubble ${isMine ? "messageBubbleMine" : ""} ${emojiOnly ? "messageBubbleEmoji" : ""}`}>
                           {message.attachment_url && message.attachment_content_type?.startsWith("image/") && (
                             <a className="messageImageLink" href={`${API_URL}${message.attachment_url}`} target="_blank" rel="noreferrer">
                               <img className="messageImage" src={`${API_URL}${message.attachment_url}`} alt={message.attachment_name ?? "Shared image"} loading="lazy" />
@@ -1225,7 +1281,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                 ref={composerInputRef}
                 value={draft}
                 onChange={(event) => handleDraftChange(event.target.value)}
-                placeholder="Write a message"
+                placeholder="Message"
                 aria-label="Write a message"
                 maxLength={5000}
                 disabled={sending}
@@ -1298,9 +1354,33 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         </div>}
 
         {settingsSection === "appearance" && <div className="settingsSubpage">
-          <p className="settingsDescription">Choose the color theme for this app. Your choice is saved to your account.</p>
+          <p className="settingsDescription">Choose how Signal looks. System automatically matches your device appearance.</p>
           {preferences ? <div className="themeChoices">
-            {([ ["light", "Light", "☀"], ["dark", "Dark", "☾"] ] as const).map(([theme, title, symbol]) => <button className={`themeChoice ${preferences.theme === theme ? "themeChoiceActive" : ""}`} key={theme} type="button" disabled={savingPreferences} onClick={() => void updateTheme(theme)}><span>{symbol}</span><strong>{title}</strong><small>{preferences.theme === theme ? "Selected" : "Select theme"}</small></button>)}
+            {([
+              ["dark", "Dark", "moon", "Charcoal Signal look"],
+              ["light", "Light", "appearance", "Crisp bright surface"],
+              ["system", "System", "monitor", `Follows device (${systemPrefersDark ? "Dark" : "Light"})`],
+            ] as const).map(([theme, title, iconName, subtitle]) => (
+              <button
+                className={`themeChoice ${preferences.theme === theme ? "themeChoiceActive" : ""}`}
+                key={theme}
+                type="button"
+                aria-pressed={preferences.theme === theme}
+                disabled={savingPreferences}
+                onClick={() => void updateTheme(theme)}
+              >
+                <div className={`themePreview themePreview-${theme}`} aria-hidden="true">
+                  <span className="themePreviewSidebar" />
+                  <span className="themePreviewMain">
+                    <i />
+                    <b />
+                  </span>
+                </div>
+                <span className="themeChoiceIcon"><AppIcon name={iconName} size={19} /></span>
+                <strong>{title}</strong>
+                <small>{preferences.theme === theme ? "Active · " : ""}{subtitle}</small>
+              </button>
+            ))}
           </div> : <p className="listMessage">Loading appearance settings…</p>}
         </div>}
 

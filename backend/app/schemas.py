@@ -35,7 +35,7 @@ class PreferencesUpdate(BaseModel):
     notifications_enabled: bool
     message_notifications: bool
     group_notifications: bool
-    theme: str = Field(pattern=r"^(light|dark)$")
+    theme: str = Field(pattern=r"^(light|dark|system)$")
 
 
 class PreferencesPublic(PreferencesUpdate):
