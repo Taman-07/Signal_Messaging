@@ -3327,6 +3327,34 @@ textarea {
   box-shadow: 0 0 0 2px #c296fa, 0 6px 22px rgba(135, 80, 199, 0.32);
 }
 
+.confirmDialogBackdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(21, 37, 64, .45); backdrop-filter: blur(4px); animation: confirmBackdropIn .16s ease-out; }
+.confirmDialog { position: relative; width: min(390px, 100%); padding: 28px 26px 23px; border: 1px solid #e1eaf6; border-radius: 24px; background: linear-gradient(145deg, #fff 0%, #f7faff 100%); box-shadow: 0 24px 75px rgba(23, 48, 88, .24); text-align: center; animation: confirmDialogIn .2s cubic-bezier(.2,.8,.2,1); }
+.confirmDialogClose { position: absolute; top: 13px; right: 13px; display: grid; width: 31px; height: 31px; place-items: center; border: 1px solid #e5ebf3; border-radius: 50%; background: #fff; color: #75839a; cursor: pointer; font-size: 20px; line-height: 1; }
+.confirmDialogClose:hover { background: #f0f5fc; color: #405674; }
+.confirmDialogIcon { display: grid; width: 54px; height: 54px; place-items: center; margin: 0 auto 13px; border: 1px solid #f5d9df; border-radius: 19px; background: linear-gradient(145deg, #fff0f3, #ffe5eb); color: #d35a70; box-shadow: 0 7px 18px rgba(214, 93, 117, .12); }
+.confirmDialogEyebrow { margin: 0 0 5px; color: #8b9ab0; font-size: 10px; font-weight: 750; letter-spacing: .13em; }
+.confirmDialog h2 { margin: 0; color: #1c2e49; font-size: 21px; font-weight: 750; letter-spacing: -.025em; }
+.confirmDialogMessage { margin: 10px auto 21px; max-width: 310px; color: #6f7f96; font-size: 13px; line-height: 1.55; }
+.confirmDialogActions { display: flex; justify-content: center; gap: 10px; }
+.confirmDialogActions button { min-height: 42px; padding: 0 16px; border-radius: 12px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }
+.confirmDialogActions button:hover { transform: translateY(-1px); }
+.confirmCancelButton { border: 1px solid #dfe7f1; background: #fff; color: #52647d; }
+.confirmCancelButton:hover { background: #f5f8fc; }
+.confirmDestructiveButton { border: 1px solid #d95469; background: linear-gradient(135deg, #ed7385, #d94c65); box-shadow: 0 6px 16px rgba(217, 76, 101, .2); color: #fff; }
+.confirmDestructiveButton:hover { box-shadow: 0 8px 18px rgba(217, 76, 101, .28); }
+@keyframes confirmBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes confirmDialogIn { from { opacity: 0; transform: translateY(7px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.themeDark .confirmDialog { border-color: #38445a; background: linear-gradient(145deg, #202b3d, #172235); }
+.themeDark .confirmDialog h2 { color: #eef4fc; }
+.themeDark .confirmDialogMessage { color: #a4b2c7; }
+.themeDark .confirmDialogEyebrow { color: #9eacc0; }
+.themeDark .confirmDialogClose, .themeDark .confirmCancelButton { border-color: #3c4b62; background: #253249; color: #d5deeb; }
+.themeDark .confirmDialogClose:hover, .themeDark .confirmCancelButton:hover { background: #30415c; }
+@media (max-width: 480px) {
+  .confirmDialog { padding: 25px 20px 20px; border-radius: 21px; }
+  .confirmDialogActions button { flex: 1; padding: 0 10px; }
+}
+
 .conversationContextMenu { position: fixed; z-index: 80; width: 190px; padding: 5px; border: 1px solid #e4e9f1; border-radius: 12px; background: #fff; box-shadow: 0 12px 32px rgba(20, 37, 63, .2); }
 .conversationContextMenu button { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #b33d49; cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
 .conversationContextMenu button:hover, .conversationContextMenu button:focus-visible { outline: none; background: #fff0f1; }

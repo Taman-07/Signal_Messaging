@@ -71,6 +71,13 @@ type ChatMessage = {
   attachment_url?: string | null;
 };
 
+type ConfirmationDialogState = {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+};
+
 type MessengerProps = {
   user: User;
   onUserUpdate: (user: User) => void;
@@ -379,6 +386,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [unreadOnlyFilter, setUnreadOnlyFilter] = useState(false);
   const [showChatsMenu, setShowChatsMenu] = useState(false);
   const [conversationContextMenu, setConversationContextMenu] = useState<{ conversationId: number; x: number; y: number } | null>(null);
+  const [confirmationDialog, setConfirmationDialog] = useState<ConfirmationDialogState | null>(null);
   const [remoteSearchHits, setRemoteSearchHits] = useState<MessageSearchHit[]>([]);
   const [searchingMessages, setSearchingMessages] = useState(false);
   const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null);
@@ -510,6 +518,15 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [conversationContextMenu]);
+
+  useEffect(() => {
+    if (!confirmationDialog) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmationDialog(null);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [confirmationDialog]);
 
   useEffect(() => {
     let cancelled = false;
@@ -703,21 +720,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
             }
           }).catch(() => setError("Could not refresh conversations after your group membership changed."));
         } else if (event.type === "conversation_hidden" && event.conversation_id !== undefined) {
-          const hiddenConversationId = event.conversation_id;
-          const remaining = conversationsRef.current.filter((conversation) => conversation.id !== hiddenConversationId);
-          conversationsRef.current = remaining;
-          setConversations(remaining);
-          setMessagesByConversationId((current) => {
-            const next = { ...current };
-            delete next[hiddenConversationId];
-            return next;
-          });
-          if (activeConversationIdRef.current === hiddenConversationId) {
-            setActiveConversationId(null);
-            setMessages([]);
-            setMobileChatOpen(false);
-            setShowConversationDetails(false);
-          }
+          removeConversationLocally(event.conversation_id);
         } else if (event.type === "typing" && event.user_id !== undefined && event.conversation_id !== undefined) {
           const typingUserId = event.user_id;
           const oldTimer = typingNameTimersRef.current.get(typingUserId);
@@ -1109,32 +1112,50 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     }
   }
 
-  async function handleDeleteConversation(conversationId: number) {
+  function removeConversationLocally(conversationId: number) {
+    const remaining = conversationsRef.current.filter((item) => item.id !== conversationId);
+    conversationsRef.current = remaining;
+    setConversations(remaining);
+    setRemoteSearchHits((current) => current.filter((hit) => hit.conversation_id !== conversationId));
+    setMessagesByConversationId((current) => {
+      const next = { ...current };
+      delete next[conversationId];
+      return next;
+    });
+    if (activeConversationIdRef.current === conversationId) {
+      setActiveConversationId(null);
+      setMessages([]);
+      setMobileChatOpen(false);
+      setShowConversationDetails(false);
+    }
+  }
+
+  function handleDeleteConversation(conversationId: number) {
     setConversationContextMenu(null);
     const conversation = conversationsRef.current.find((item) => item.id === conversationId);
     const title = conversation?.title ?? "this chat";
-    if (!window.confirm(`Delete ${title} from your chat list? The other participants will keep their chat.`)) return;
+    setConfirmationDialog({
+      title: "Delete this chat?",
+      message: `Remove ${title} from your chat list? The other participants keep their chat, and it can return if a new message arrives.`,
+      confirmLabel: "Delete chat",
+      onConfirm: () => void performDeleteConversation(conversationId, title),
+    });
+  }
 
+  async function performDeleteConversation(conversationId: number, title: string) {
+    removeConversationLocally(conversationId);
     setError("");
     try {
       await apiRequest<{ message: string }>(`/conversations/${conversationId}`, "DELETE");
-      const remaining = conversationsRef.current.filter((item) => item.id !== conversationId);
-      conversationsRef.current = remaining;
-      setConversations(remaining);
-      setRemoteSearchHits((current) => current.filter((hit) => hit.conversation_id !== conversationId));
-      setMessagesByConversationId((current) => {
-        const next = { ...current };
-        delete next[conversationId];
-        return next;
-      });
-      if (activeConversationIdRef.current === conversationId) {
-        setActiveConversationId(null);
-        setMessages([]);
-        setMobileChatOpen(false);
-        setShowConversationDetails(false);
-      }
       setNotice(`${title} was removed from your chat list.`);
     } catch (requestError) {
+      try {
+        const refreshed = await apiRequest<Conversation[]>("/conversations", "GET");
+        conversationsRef.current = refreshed;
+        setConversations(refreshed);
+      } catch {
+        // Keep the original request error visible if list recovery also fails.
+      }
       setError(requestError instanceof Error ? requestError.message : "Could not delete this chat.");
     }
   }
@@ -1296,20 +1317,32 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     }
   }
 
-  async function handleRemoveGroupMember(member: GroupMember) {
-    if (!activeConversation || !window.confirm(`Remove ${member.display_name} from this group?`)) return;
+  function handleRemoveGroupMember(member: GroupMember) {
+    if (!activeConversation) return;
+    const conversationId = activeConversation.id;
+    setConfirmationDialog({
+      title: "Remove this group member?",
+      message: `Remove ${member.display_name} from ${activeConversation.title}? They will no longer see new messages in this group.`,
+      confirmLabel: "Remove member",
+      onConfirm: () => void performRemoveGroupMember(member, conversationId),
+    });
+  }
+
+  async function performRemoveGroupMember(member: GroupMember, conversationId: number) {
     setRemovingMemberId(member.user_id);
     setError("");
     try {
       await apiRequest<{ message: string }>(
-        `/conversations/${activeConversation.id}/members/${member.user_id}`,
+        `/conversations/${conversationId}/members/${member.user_id}`,
         "DELETE",
       );
-      setGroupMembers((current) => {
-        const next = current.filter((item) => item.user_id !== member.user_id);
-        setGroupMembersById((map) => ({ ...map, [activeConversation.id]: next }));
-        return next;
-      });
+      setGroupMembersById((map) => ({
+        ...map,
+        [conversationId]: (map[conversationId] ?? []).filter((item) => item.user_id !== member.user_id),
+      }));
+      if (activeConversationIdRef.current === conversationId) {
+        setGroupMembers((current) => current.filter((item) => item.user_id !== member.user_id));
+      }
       setNotice(`${member.display_name} was removed from the group.`);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not remove this member.");
@@ -2509,6 +2542,24 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           <button type="button" aria-label="Dismiss" onClick={() => { setNotice(""); setError(""); }}>×</button>
         </div>
       )}
+
+      {confirmationDialog && <div
+        className="confirmDialogBackdrop"
+        role="presentation"
+        onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmationDialog(null); }}
+      >
+        <section className="confirmDialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogMessage">
+          <button className="confirmDialogClose" type="button" aria-label="Cancel" onClick={() => setConfirmationDialog(null)}>×</button>
+          <span className="confirmDialogIcon"><AppIcon name="trash" size={21} /></span>
+          <p className="confirmDialogEyebrow">JUST TO CONFIRM</p>
+          <h2 id="confirmDialogTitle">{confirmationDialog.title}</h2>
+          <p className="confirmDialogMessage" id="confirmDialogMessage">{confirmationDialog.message}</p>
+          <div className="confirmDialogActions">
+            <button className="confirmCancelButton" type="button" onClick={() => setConfirmationDialog(null)}>Keep it</button>
+            <button className="confirmDestructiveButton" type="button" onClick={() => { const action = confirmationDialog.onConfirm; setConfirmationDialog(null); action(); }}>{confirmationDialog.confirmLabel}</button>
+          </div>
+        </section>
+      </div>}
     </main>
   );
 }
