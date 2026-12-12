@@ -131,13 +131,23 @@ def visible_online_user_ids(db, user_ids: set[int]) -> set[int]:
 
 async def publish_user_presence(db, user_id: int) -> None:
     """Send the user's current presence setting to contacts and chat members."""
+    user = db.get(User, user_id)
     preferences = db.get(UserPreference, user_id)
+    can_show_presence = preferences is None or preferences.show_online_status
     is_visible_online = manager.is_user_online(user_id) and (
-        preferences is None or preferences.show_online_status
+        can_show_presence
     )
+    last_seen_at = None
+    if can_show_presence and not is_visible_online and user is not None and user.last_seen_at:
+        last_seen_at = user.last_seen_at.isoformat()
     await manager.send_to_users(
         related_user_ids(db, user_id),
-        {"type": "presence", "user_id": user_id, "online": is_visible_online},
+        {
+            "type": "presence",
+            "user_id": user_id,
+            "online": is_visible_online,
+            "last_seen_at": last_seen_at,
+        },
     )
 
 
@@ -237,6 +247,10 @@ async def live_updates(websocket: WebSocket) -> None:
         if is_offline:
             presence_db = SessionLocal()
             try:
+                user = presence_db.get(User, user_id)
+                if user is not None:
+                    user.last_seen_at = utc_now()
+                    presence_db.commit()
                 await publish_user_presence(presence_db, user_id)
             finally:
                 presence_db.close()
@@ -309,6 +323,24 @@ async def publish_conversation_presence(db, conversation_id: int) -> None:
                 {user_id},
                 {"type": "presence", "user_id": peer_id, "online": True},
             )
+
+
+async def publish_group_members_changed(
+    db,
+    conversation_id: int,
+    removed_user_id: int | None = None,
+) -> None:
+    """Refresh member lists and chat lists after group membership changes."""
+    await manager.send_to_conversation(
+        db,
+        conversation_id,
+        {"type": "group_members_changed", "conversation_id": conversation_id},
+    )
+    if removed_user_id is not None:
+        await manager.send_to_users(
+            {removed_user_id},
+            {"type": "conversation_removed", "conversation_id": conversation_id},
+        )
 
 
 async def publish_read_receipt(

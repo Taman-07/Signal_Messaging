@@ -15,6 +15,7 @@ class ConversationSummary(BaseModel):
     last_message_sender_id: int | None
     unread_count: int
     peer_user_id: int | None = None
+    peer_last_seen_at: datetime | None = None
 
 
 class MessageCreate(BaseModel):
@@ -38,6 +39,18 @@ class DirectConversationCreate(BaseModel):
 class GroupConversationCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     member_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+class GroupMembersAdd(BaseModel):
+    member_ids: list[int] = Field(min_length=1, max_length=50)
+
+
+class GroupMemberPublic(BaseModel):
+    user_id: int
+    username: str | None
+    display_name: str
+    avatar_url: str | None
+    role: str
 
 
 class ConversationCreated(BaseModel):

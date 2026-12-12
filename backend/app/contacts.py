@@ -22,6 +22,11 @@ def contact_response(contact: Contact) -> ContactPublic:
         display_name=person.display_name,
         avatar_url=person.avatar_url,
         about=person.about,
+        last_seen_at=(
+            person.last_seen_at
+            if person.preferences is None or person.preferences.show_online_status
+            else None
+        ),
     )
 
 

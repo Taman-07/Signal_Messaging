@@ -1365,3 +1365,25 @@ body { background: #fff; }
 }
 .chatHeader,
 .composer { flex: 0 0 auto; }
+.groupDetailsModal { max-height: min(700px, 90dvh); }
+.groupDetailsModal .modalHeader small { display: block; margin-top: 5px; color: #74839a; font-size: 12px; }
+.groupMemberList { display: grid; max-height: 280px; gap: 3px; overflow-y: auto; }
+.groupMemberRow { display: flex; min-height: 56px; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid #edf1f6; }
+.groupMemberRow .avatar { width: 38px; height: 38px; flex-basis: 38px; }
+.removeMemberButton { padding: 7px 10px; border: 1px solid #f0dada; border-radius: 9px; background: #fff; color: #a33b3b; cursor: pointer; font: inherit; font-size: 11px; }
+.removeMemberButton:hover { background: #fff3f3; }
+.removeMemberButton:disabled { cursor: wait; opacity: .6; }
+.addGroupMembersForm { display: grid; gap: 10px; padding-top: 9px; border-top: 1px solid #e9eef5; }
+.addGroupMembersForm h3 { margin: 0; color: #1a2940; font-size: 14px; }
+.addGroupMembersForm .memberChoices { max-height: 180px; }
+.groupMemberNote { margin: 0; color: #75839a; font-size: 12px; }
+.chatHeaderIdentity p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.themeDark .groupMemberRow { border-color: #2a3850; }
+.themeDark .addGroupMembersForm { border-color: #2a3850; }
+.themeDark .addGroupMembersForm h3 { color: #edf3fb; }
+.themeDark .groupMemberNote { color: #a4b2c7; }
+@media (max-width: 560px) {
+  .groupDetailsModal { padding: 17px; }
+  .groupMemberRow { gap: 7px; }
+  .removeMemberButton { padding: 6px 8px; }
+}

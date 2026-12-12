@@ -8,6 +8,8 @@ from app.chat_schemas import (
     ConversationCreated,
     ConversationSummary,
     DirectConversationCreate,
+    GroupMemberPublic,
+    GroupMembersAdd,
     GroupConversationCreate,
     MessageCreate,
     MessagePublic,
@@ -24,12 +26,119 @@ from app.models import (
 )
 from app.realtime import (
     publish_conversation_presence,
+    publish_group_members_changed,
     publish_message,
     publish_read_receipt,
 )
 
 
 router = APIRouter(prefix="/conversations", tags=["Conversations"])
+
+
+def group_member_response(membership: ConversationMember) -> GroupMemberPublic:
+    person = membership.user
+    return GroupMemberPublic(
+        user_id=person.id,
+        username=person.username,
+        display_name=person.display_name,
+        avatar_url=person.avatar_url,
+        role=membership.role,
+    )
+
+
+def require_group_admin(
+    db: Session,
+    conversation_id: int,
+    user_id: int,
+) -> tuple[Conversation, ConversationMember]:
+    membership = require_member(db, conversation_id, user_id)
+    conversation = membership.conversation
+    if conversation.conversation_type != "group":
+        raise HTTPException(status_code=400, detail="Member controls are only available in groups.")
+    if membership.role != "admin":
+        raise HTTPException(status_code=403, detail="Only a group admin can manage members.")
+    return conversation, membership
+
+
+@router.get("/{conversation_id}/members", response_model=list[GroupMemberPublic])
+def list_group_members(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[GroupMemberPublic]:
+    membership = require_member(db, conversation_id, current_user.id)
+    if membership.conversation.conversation_type != "group":
+        raise HTTPException(status_code=400, detail="This conversation is not a group.")
+    members = sorted(
+        membership.conversation.members,
+        key=lambda item: (item.role != "admin", item.user.display_name.casefold()),
+    )
+    return [group_member_response(member) for member in members]
+
+
+@router.post("/{conversation_id}/members", response_model=list[GroupMemberPublic])
+async def add_group_members(
+    conversation_id: int,
+    payload: GroupMembersAdd,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[GroupMemberPublic]:
+    conversation, _ = require_group_admin(db, conversation_id, current_user.id)
+    requested_ids = set(payload.member_ids) - {current_user.id}
+    if not requested_ids:
+        raise HTTPException(status_code=400, detail="Choose at least one other person.")
+
+    contact_ids = {
+        contact.contact_user_id
+        for contact in db.query(Contact)
+        .filter(Contact.owner_id == current_user.id, Contact.contact_user_id.in_(requested_ids))
+        .all()
+    }
+    if contact_ids != requested_ids:
+        raise HTTPException(status_code=403, detail="You can add people from your contacts only.")
+
+    existing_ids = {member.user_id for member in conversation.members}
+    new_ids = requested_ids - existing_ids
+    for member_id in new_ids:
+        db.add(
+            ConversationMember(
+                conversation_id=conversation_id,
+                user_id=member_id,
+                role="member",
+            )
+        )
+    db.commit()
+    await publish_group_members_changed(db, conversation_id)
+    await publish_conversation_presence(db, conversation_id)
+    # The relationship was loaded above to check for duplicates. Expire it so
+    # the response includes the memberships that were just inserted.
+    db.expire(conversation, ["members"])
+    return list_group_members(conversation_id, db, current_user)
+
+
+@router.delete("/{conversation_id}/members/{member_user_id}")
+async def remove_group_member(
+    conversation_id: int,
+    member_user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    conversation, current_membership = require_group_admin(db, conversation_id, current_user.id)
+    target = next(
+        (member for member in conversation.members if member.user_id == member_user_id),
+        None,
+    )
+    if target is None:
+        raise HTTPException(status_code=404, detail="That person is not in this group.")
+    if target.role == "admin":
+        raise HTTPException(status_code=400, detail="A group admin cannot be removed.")
+    if member_user_id == current_user.id and current_membership.role == "admin":
+        raise HTTPException(status_code=400, detail="Transfer admin access before leaving the group.")
+
+    db.delete(target)
+    db.commit()
+    await publish_group_members_changed(db, conversation_id, removed_user_id=member_user_id)
+    return {"message": "Group member removed."}
 
 
 @router.post("/direct", response_model=ConversationCreated, status_code=status.HTTP_201_CREATED)
@@ -187,6 +296,12 @@ def list_conversations(
             title = other_member.user.display_name if other_member else "Direct chat"
             avatar_url = other_member.user.avatar_url if other_member else None
 
+        peer_last_seen_at = None
+        if conversation.conversation_type == "direct" and other_member is not None:
+            peer_preferences = db.get(UserPreference, other_member.user_id)
+            if peer_preferences is None or peer_preferences.show_online_status:
+                peer_last_seen_at = other_member.user.last_seen_at
+
         unread_query = db.query(Message).filter(
             Message.conversation_id == conversation.id,
             Message.sender_id != current_user.id,
@@ -209,6 +324,7 @@ def list_conversations(
                     if conversation.conversation_type == "direct" and other_member
                     else None
                 ),
+                peer_last_seen_at=peer_last_seen_at,
             )
         )
 

@@ -1,5 +1,7 @@
 """Request and response shapes for contact management."""
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -15,3 +17,4 @@ class ContactPublic(BaseModel):
     display_name: str
     avatar_url: str | None
     about: str | None
+    last_seen_at: datetime | None = None

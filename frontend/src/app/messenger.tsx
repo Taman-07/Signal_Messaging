@@ -21,6 +21,15 @@ type ContactItem = {
   display_name: string;
   avatar_url: string | null;
   about: string | null;
+  last_seen_at?: string | null;
+};
+
+type GroupMember = {
+  user_id: number;
+  username: string | null;
+  display_name: string;
+  avatar_url: string | null;
+  role: string;
 };
 
 type Conversation = {
@@ -33,6 +42,7 @@ type Conversation = {
   last_message_sender_id: number | null;
   unread_count: number;
   peer_user_id: number | null;
+  peer_last_seen_at: string | null;
 };
 
 type ChatMessage = {
@@ -122,7 +132,7 @@ function PreferenceSwitch({
 const API_HOST = typeof window === "undefined" ? "localhost" : window.location.hostname;
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? `http://${API_HOST}:8000`;
 
-async function apiRequest<T>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown): Promise<T> {
+async function apiRequest<T>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown): Promise<T> {
   const options: RequestInit = { method, credentials: "include" };
   if (body !== undefined) {
     options.headers = { "Content-Type": "application/json" };
@@ -159,6 +169,15 @@ function formatTime(value: string | null): string {
     return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
   return date.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+function formatLastSeen(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(parseServerTime(value));
+  if (date.toDateString() === new Date().toDateString()) {
+    return `Last seen today at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  }
+  return `Last seen ${date.toLocaleDateString([], { month: "short", day: "numeric" })} at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 
 function initials(name: string): string {
@@ -203,6 +222,12 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [groupName, setGroupName] = useState("");
   const [groupMemberIds, setGroupMemberIds] = useState<number[]>([]);
   const [showGroupModal, setShowGroupModal] = useState(false);
+  const [showConversationDetails, setShowConversationDetails] = useState(false);
+  const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
+  const [groupAddMemberIds, setGroupAddMemberIds] = useState<number[]>([]);
+  const [loadingGroupMembers, setLoadingGroupMembers] = useState(false);
+  const [addingGroupMembers, setAddingGroupMembers] = useState(false);
+  const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileDisplayName, setProfileDisplayName] = useState(user.display_name);
   const [profileUsername, setProfileUsername] = useState(user.username ?? "");
@@ -320,6 +345,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           user_id?: number;
           online?: boolean;
           online_user_ids?: number[];
+          last_seen_at?: string | null;
           conversation_id?: number;
           display_name?: string;
           is_typing?: boolean;
@@ -339,6 +365,33 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           setOnlineUserIds((current) => event.online
             ? Array.from(new Set([...current, event.user_id as number]))
             : current.filter((id) => id !== event.user_id));
+          setContacts((current) => current.map((contact) => contact.user_id === event.user_id
+            ? { ...contact, last_seen_at: event.online ? null : event.last_seen_at ?? null }
+            : contact));
+          setConversations((current) => current.map((conversation) => conversation.peer_user_id === event.user_id
+            ? { ...conversation, peer_last_seen_at: event.online ? null : event.last_seen_at ?? null }
+            : conversation));
+        } else if (event.type === "group_members_changed" && event.conversation_id !== undefined) {
+          const changedConversationId = event.conversation_id;
+          void apiRequest<Conversation[]>("/conversations", "GET").then((updated) => {
+            conversationsRef.current = updated;
+            setConversations(updated);
+          }).catch(() => setError("Could not refresh conversations after the group changed."));
+          if (activeConversationIdRef.current === changedConversationId) {
+            void loadGroupMembers(changedConversationId);
+          }
+        } else if (event.type === "conversation_removed" && event.conversation_id !== undefined) {
+          const removedConversationId = event.conversation_id;
+          void apiRequest<Conversation[]>("/conversations", "GET").then((updated) => {
+            conversationsRef.current = updated;
+            setConversations(updated);
+            if (!updated.some((conversation) => conversation.id === removedConversationId)) {
+              setActiveConversationId((current) => current === removedConversationId ? null : current);
+              setMobileChatOpen(false);
+              setShowConversationDetails(false);
+              setNotice("You are no longer a member of that group.");
+            }
+          }).catch(() => setError("Could not refresh conversations after your group membership changed."));
         } else if (event.type === "typing" && event.user_id !== undefined && event.conversation_id !== undefined) {
           const typingUserId = event.user_id;
           const oldTimer = typingNameTimersRef.current.get(typingUserId);
@@ -664,6 +717,71 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     }
   }
 
+  async function loadGroupMembers(conversationId: number) {
+    setLoadingGroupMembers(true);
+    try {
+      const members = await apiRequest<GroupMember[]>(`/conversations/${conversationId}/members`, "GET");
+      setGroupMembers(members);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not load group members.");
+    } finally {
+      setLoadingGroupMembers(false);
+    }
+  }
+
+  async function openConversationDetails() {
+    if (!activeConversation) return;
+    if (activeConversation.conversation_type !== "group") {
+      setNotice("Conversation details are available for groups in this demo.");
+      return;
+    }
+    setGroupAddMemberIds([]);
+    setShowConversationDetails(true);
+    await loadGroupMembers(activeConversation.id);
+  }
+
+  async function handleAddGroupMembers(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeConversation || groupAddMemberIds.length === 0) return;
+    setAddingGroupMembers(true);
+    setError("");
+    try {
+      const updatedMembers = await apiRequest<GroupMember[]>(
+        `/conversations/${activeConversation.id}/members`,
+        "POST",
+        { member_ids: groupAddMemberIds },
+      );
+      setGroupMembers(updatedMembers);
+      setGroupAddMemberIds([]);
+      const updatedConversations = await apiRequest<Conversation[]>("/conversations", "GET");
+      conversationsRef.current = updatedConversations;
+      setConversations(updatedConversations);
+      setNotice("Group members added.");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not add group members.");
+    } finally {
+      setAddingGroupMembers(false);
+    }
+  }
+
+  async function handleRemoveGroupMember(member: GroupMember) {
+    if (!activeConversation || !window.confirm(`Remove ${member.display_name} from this group?`)) return;
+    setRemovingMemberId(member.user_id);
+    setError("");
+    try {
+      await apiRequest<{ message: string }>(
+        `/conversations/${activeConversation.id}/members/${member.user_id}`,
+        "DELETE",
+      );
+      setGroupMembers((current) => current.filter((item) => item.user_id !== member.user_id));
+      setNotice(`${member.display_name} was removed from the group.`);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not remove this member.");
+    } finally {
+      setRemovingMemberId(null);
+    }
+  }
+
   async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSavingProfile(true);
@@ -790,6 +908,10 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const currentTypingNames = Object.values(typingNames);
   const activePeerIsOnline = activeConversation?.peer_user_id != null
     && onlineUserIds.includes(activeConversation.peer_user_id);
+  const activePeerLastSeen = activeConversation?.peer_last_seen_at ?? null;
+  const isGroupAdmin = groupMembers.some((member) => member.user_id === user.id && member.role === "admin");
+  const existingGroupMemberIds = new Set(groupMembers.map((member) => member.user_id));
+  const availableGroupContacts = contacts.filter((contact) => !existingGroupMemberIds.has(contact.user_id));
   const activeChatStatus = currentTypingNames.length > 0
     ? `${currentTypingNames.join(", ")} typing…`
     : !liveConnected
@@ -798,7 +920,9 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         ? "Group conversation"
         : activePeerIsOnline
           ? "Online"
-          : "Offline";
+          : activePeerLastSeen
+            ? formatLastSeen(activePeerLastSeen)
+            : "Offline";
 
   return (
     <main className={`messengerShell ${preferences?.theme === "dark" ? "themeDark" : ""}`}>
@@ -918,7 +1042,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                 <button type="button" title="Search in chat" aria-label="Search in chat" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(""); }}><AppIcon name="search" /></button>
                 <button type="button" title="Voice call" aria-label="Voice call" onClick={() => setNotice("Voice calls are not connected in this demo yet.")}><AppIcon name="phone" /></button>
                 <button type="button" title="Video call" aria-label="Video call" onClick={() => setNotice("Video calls are not connected in this demo yet.")}><AppIcon name="video" /></button>
-                <button type="button" title="Conversation details" aria-label="Conversation details" onClick={() => setNotice("Conversation details are coming soon.")}>•••</button>
+                <button type="button" title="Conversation details" aria-label="Conversation details" onClick={() => void openConversationDetails()}>•••</button>
               </div>
             </header>
 
@@ -1014,7 +1138,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         </div>
         <form className="addContactForm" onSubmit={handleAddContact}><input aria-label="Phone number or username" value={newContactIdentifier} onChange={(event) => setNewContactIdentifier(event.target.value)} placeholder="Add by phone number or username"/><button className="primaryButton" type="submit" disabled={savingContact || !newContactIdentifier.trim()}>{savingContact ? "Adding…" : "Add contact"}</button></form>
         <div className="pageSectionHeading"><h2>Contacts</h2><span>{filteredContacts.length}</span></div>
-        <div className="contactList">{filteredContacts.map((contact) => { const isOnline = onlineUserIds.includes(contact.user_id); return <div className="contactRow" key={contact.id}><Avatar name={contact.display_name} url={contact.avatar_url}/><div className="contactIdentity"><strong>{contact.display_name}</strong><small className={isOnline ? "onlineStatus" : ""}>{isOnline && <span className="onlineDot" aria-hidden="true" />}{isOnline ? "Online" : contact.phone_number ?? (contact.username ? `@${contact.username}` : "Signal user")}</small></div><button className="primaryButton" type="button" onClick={() => void handleStartChat(contact)}>Start Chat</button></div>; })}{filteredContacts.length === 0 && <p className="listMessage">No contacts found. Add someone by phone number or username.</p>}</div>
+        <div className="contactList">{filteredContacts.map((contact) => { const isOnline = onlineUserIds.includes(contact.user_id); return <div className="contactRow" key={contact.id}><Avatar name={contact.display_name} url={contact.avatar_url}/><div className="contactIdentity"><strong>{contact.display_name}</strong><small className={isOnline ? "onlineStatus" : ""}>{isOnline ? <><span className="onlineDot" aria-hidden="true"/>Online</> : contact.last_seen_at ? formatLastSeen(contact.last_seen_at) : "Offline"}</small></div><button className="primaryButton" type="button" onClick={() => void handleStartChat(contact)}>Start Chat</button></div>; })}{filteredContacts.length === 0 && <p className="listMessage">No contacts found. Add someone by phone number or username.</p>}</div>
       </section>}
 
       {activePage === "groups" && <section className="pageContent">
@@ -1042,7 +1166,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         {settingsSection === "privacy" && <div className="settingsSubpage">
           <p className="settingsDescription">Choose which activity details other chat members can see.</p>
           {preferences ? <div className="preferenceList">
-            <PreferenceSwitch title="Show online status" description="Let contacts and chat members see when you are online." checked={preferences.show_online_status} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("show_online_status", value)}/>
+            <PreferenceSwitch title="Online and last seen" description="Let contacts and chat members see when you are online and when you were last active." checked={preferences.show_online_status} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("show_online_status", value)}/>
             <PreferenceSwitch title="Read receipts" description="Let people know when you have read their messages." checked={preferences.read_receipts_enabled} disabled={savingPreferences} onChange={(value) => void updateBooleanPreference("read_receipts_enabled", value)}/>
           </div> : <p className="listMessage">Loading privacy settings…</p>}
         </div>}
@@ -1074,6 +1198,25 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           <p className="storageNote">The export is a JSON file containing your profile and conversations. It does not include media files.</p>
         </div>}
       </section>}
+
+      {showConversationDetails && activeConversation?.conversation_type === "group" && <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowConversationDetails(false); }}>
+        <section className="groupModal groupDetailsModal" role="dialog" aria-modal="true" aria-labelledby="groupDetailsTitle">
+          <div className="modalHeader"><div><p className="panelEyebrow">GROUP CONVERSATION</p><h2 id="groupDetailsTitle">{activeConversation.title}</h2><small>{groupMembers.length} members</small></div><button type="button" aria-label="Close group details" onClick={() => setShowConversationDetails(false)}>×</button></div>
+          <div className="groupMemberList">
+            {loadingGroupMembers ? <p className="listMessage">Loading members…</p> : groupMembers.map((member) => <div className="groupMemberRow" key={member.user_id}>
+              <Avatar name={member.display_name} url={member.avatar_url}/>
+              <span className="contactIdentity"><strong>{member.display_name}{member.user_id === user.id ? " (you)" : ""}</strong><small>{member.role === "admin" ? "Group admin" : member.username ? `@${member.username}` : "Member"}</small></span>
+              {isGroupAdmin && member.role !== "admin" && <button className="removeMemberButton" type="button" disabled={removingMemberId === member.user_id} onClick={() => void handleRemoveGroupMember(member)}>{removingMemberId === member.user_id ? "Removing…" : "Remove"}</button>}
+            </div>)}
+          </div>
+          {isGroupAdmin && <form className="addGroupMembersForm" onSubmit={handleAddGroupMembers}>
+            <h3>Add people</h3>
+            {availableGroupContacts.length === 0 ? <p className="listMessage">There are no more contacts to add.</p> : <div className="memberChoices">{availableGroupContacts.map((contact) => <label className="memberChoice" key={contact.user_id}><input type="checkbox" checked={groupAddMemberIds.includes(contact.user_id)} onChange={(event) => setGroupAddMemberIds((current) => event.target.checked ? [...current, contact.user_id] : current.filter((id) => id !== contact.user_id))}/><Avatar name={contact.display_name} url={contact.avatar_url}/><span>{contact.display_name}</span></label>)}</div>}
+            <button className="primaryButton modalSubmit" type="submit" disabled={addingGroupMembers || groupAddMemberIds.length === 0}>{addingGroupMembers ? "Adding…" : "Add selected"}</button>
+          </form>}
+          {!isGroupAdmin && <p className="groupMemberNote">Only a group admin can add or remove members.</p>}
+        </section>
+      </div>}
 
       {showProfileModal && <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowProfileModal(false); }}>
         <form className="groupModal profileModal" onSubmit={handleSaveProfile}>
