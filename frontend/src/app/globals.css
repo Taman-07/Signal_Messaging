@@ -3326,3 +3326,76 @@ textarea {
 .themeDark .messageLineHighlighted .messageBubble {
   box-shadow: 0 0 0 2px #c296fa, 0 6px 22px rgba(135, 80, 199, 0.32);
 }
+
+/* Polished group creation dialog */
+.groupCreateModal {
+  width: min(500px, 100%);
+  max-height: min(740px, 92dvh);
+  gap: 19px;
+  padding: 27px;
+  border-color: #e3eaf5;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #fff 0%, #fbfdff 100%);
+  box-shadow: 0 28px 90px rgba(21, 51, 96, 0.25);
+}
+.groupCreateHeader { align-items: center; gap: 16px; }
+.groupCreateHeading { display: flex; align-items: center; gap: 14px; }
+.groupCreateIcon { display: grid; width: 48px; height: 48px; flex: 0 0 48px; place-items: center; border: 1px solid #d8e8ff; border-radius: 16px; background: linear-gradient(145deg, #eef6ff, #dcecff); color: #176fe3; }
+.groupCreateModal .panelEyebrow { margin-bottom: 4px; color: #4282d2; }
+.groupCreateModal .modalHeader h2 { margin: 0; color: #132746; font-size: 23px; font-weight: 750; letter-spacing: -0.035em; }
+.groupCreateHeader small { display: block; margin-top: 5px; color: #7788a1; font-size: 12px; font-weight: 400; }
+.groupCreateModal .modalHeader > button { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border: 1px solid #e3eaf3; border-radius: 50%; background: #fff; color: #64748b; font-size: 22px; transition: .16s ease; }
+.groupCreateModal .modalHeader > button:hover { border-color: #c9dcf8; background: #edf5ff; color: #145bc3; }
+.groupNameField { gap: 8px; color: #253b58; font-size: 13px; }
+.groupCreateModal .groupNameField input { min-height: 48px; padding: 0 14px; border-color: #dce5f0; border-radius: 13px; background: #f9fbfe; font-size: 14px; transition: .16s ease; }
+.groupCreateModal .groupNameField input:focus { border-color: #6aa7f7; background: #fff; box-shadow: 0 0 0 4px rgba(51, 131, 235, .12); }
+.groupContactHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.groupContactHeading > div { display: grid; gap: 4px; }
+.groupContactHeading strong { color: #1b304d; font-size: 14px; font-weight: 700; }
+.groupContactHeading small { color: #7d8da5; font-size: 11px; }
+.selectedCount { padding: 6px 10px; border: 1px solid #d9e8ff; border-radius: 999px; background: #eef6ff; color: #236acb; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.groupContactSearch { display: flex; min-height: 42px; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid #e1e8f1; border-radius: 12px; background: #f7f9fc; color: #8493a8; }
+.groupContactSearch:focus-within { border-color: #78aaf1; background: #fff; box-shadow: 0 0 0 3px rgba(51, 131, 235, .1); }
+.groupContactSearch input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #233852; font: inherit; font-size: 12px; }
+.groupCreateContacts { max-height: 240px; gap: 7px; padding: 2px 4px 3px 1px; }
+.groupCreateContacts .memberChoice { position: relative; min-height: 62px; gap: 12px; padding: 9px 12px; border: 1px solid #e8edf4; border-radius: 14px; background: rgba(255,255,255,.82); color: #223550; cursor: pointer; transition: border-color .16s ease, background .16s ease, transform .16s ease, box-shadow .16s ease; }
+.groupCreateContacts .memberChoice:hover { transform: translateY(-1px); border-color: #c9dcf8; background: #f8fbff; box-shadow: 0 4px 12px rgba(31, 75, 130, .06); }
+.groupCreateContacts .memberChoiceSelected { border-color: #8ab8f8; background: linear-gradient(100deg, #edf5ff, #f8fbff); box-shadow: 0 0 0 2px rgba(59, 130, 246, .08); }
+.groupCreateContacts .memberChoice input { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; appearance: none; border: 1.5px solid #bdc9d9; border-radius: 6px; background: #fff; cursor: pointer; }
+.groupCreateContacts .memberChoice input:checked { border-color: #2776e8; background: #2776e8; }
+.groupCreateContacts .memberChoice input:checked::after { display: block; width: 5px; height: 9px; margin: 2px 0 0 5px; transform: rotate(45deg); border: solid #fff; border-width: 0 2px 2px 0; content: ""; }
+.groupCreateContacts .memberChoice input:focus-visible { outline: 3px solid rgba(39, 118, 232, .25); outline-offset: 2px; }
+.groupCreateContacts .memberChoice .avatar { width: 40px; height: 40px; flex-basis: 40px; box-shadow: 0 2px 6px rgba(30, 62, 105, .08); }
+.groupContactName { display: grid; min-width: 0; flex: 1; gap: 3px; color: #1f334e; font-size: 13px; font-weight: 650; }
+.groupContactName small { overflow: hidden; color: #8392a7; font-size: 10px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.groupContactCheck { display: grid; width: 23px; height: 23px; flex: 0 0 23px; place-items: center; transform: scale(.7); border-radius: 50%; background: #2776e8; color: #fff; font-size: 13px; opacity: 0; transition: transform .16s ease, opacity .16s ease; }
+.memberChoiceSelected .groupContactCheck { transform: scale(1); opacity: 1; }
+.groupContactEmpty { padding: 22px 12px; border: 1px dashed #d9e2ee; border-radius: 14px; color: #7a8aa1; font-size: 12px; line-height: 1.5; text-align: center; }
+.groupCreateFooter { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 15px; border-top: 1px solid #eaf0f7; }
+.groupCreateFooter > span { color: #8290a4; font-size: 11px; line-height: 1.4; }
+.groupCreateFooter .modalSubmit { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 12px; padding: 0 17px; border: 0; border-radius: 13px; background: linear-gradient(135deg, #3488f5, #1762d7); box-shadow: 0 7px 17px rgba(38, 111, 220, .22); color: #fff; font-size: 12px; font-weight: 700; transition: transform .16s ease, box-shadow .16s ease, opacity .16s ease; }
+.groupCreateFooter .modalSubmit:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 21px rgba(38, 111, 220, .3); }
+.groupCreateFooter .modalSubmit:disabled { background: #a9c9ed; box-shadow: none; opacity: .75; }
+.groupCreateFooter .modalSubmit span { font-size: 17px; line-height: 1; }
+.themeDark .groupCreateModal { border-color: #30394a; background: linear-gradient(155deg, #1c2738, #172235); }
+.themeDark .groupCreateModal .modalHeader h2, .themeDark .groupContactHeading strong, .themeDark .groupContactName { color: #eef4fc; }
+.themeDark .groupCreateIcon { border-color: #294b70; background: #203956; color: #79b6ff; }
+.themeDark .groupCreateHeader small, .themeDark .groupContactHeading small, .themeDark .groupContactName small, .themeDark .groupCreateFooter > span { color: #a4b2c7; }
+.themeDark .groupCreateModal .modalHeader > button { border-color: #34445d; background: #172235; color: #b7c5d9; }
+.themeDark .groupCreateModal .groupNameField input, .themeDark .groupContactSearch { border-color: #34445d; background: #172235; color: #e8eef7; }
+.themeDark .groupContactSearch input { color: #e8eef7; }
+.themeDark .selectedCount { border-color: #294b70; background: #203956; color: #9acaff; }
+.themeDark .groupCreateContacts .memberChoice { border-color: #34445d; background: #172235; color: #e8eef7; }
+.themeDark .groupCreateContacts .memberChoice:hover, .themeDark .groupCreateContacts .memberChoiceSelected { border-color: #4778b4; background: #203956; }
+.themeDark .groupCreateContacts .memberChoice input { border-color: #71829b; background: #172235; }
+.themeDark .groupCreateContacts .memberChoice input:checked { border-color: #3985ef; background: #3985ef; }
+.themeDark .groupContactEmpty { border-color: #34445d; color: #a4b2c7; }
+.themeDark .groupCreateFooter { border-color: #34445d; }
+@media (max-width: 560px) {
+  .groupCreateModal { gap: 15px; padding: 20px; border-radius: 20px; }
+  .groupCreateIcon { width: 42px; height: 42px; flex-basis: 42px; border-radius: 14px; }
+  .groupCreateModal .modalHeader h2 { font-size: 20px; }
+  .groupCreateContacts { max-height: min(230px, 31dvh); }
+  .groupCreateFooter { align-items: stretch; flex-direction: column; }
+  .groupCreateFooter .modalSubmit { width: 100%; }
+}

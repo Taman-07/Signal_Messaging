@@ -382,6 +382,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [pendingScrollMessageId, setPendingScrollMessageId] = useState<number | null>(null);
   const [contactSearch, setContactSearch] = useState("");
   const [groupSearch, setGroupSearch] = useState("");
+  const [groupContactSearch, setGroupContactSearch] = useState("");
   const [messageSearch, setMessageSearch] = useState("");
   const [messageSearchOpen, setMessageSearchOpen] = useState(false);
   const [newContactIdentifier, setNewContactIdentifier] = useState("");
@@ -1123,6 +1124,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       setMobileChatOpen(true);
       setGroupName("");
       setGroupMemberIds([]);
+      setGroupContactSearch("");
       setShowGroupModal(false);
       setNotice("Your group was created.");
     } catch (requestError) {
@@ -1471,6 +1473,10 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     : undefined;
   const filteredGroups = groupConversations.filter((conversation) =>
     conversation.title.toLowerCase().includes(groupSearch.toLowerCase()),
+  );
+  const selectableGroupContacts = contacts.filter((contact) =>
+    contact.display_name.toLowerCase().includes(groupContactSearch.toLowerCase())
+    || (contact.username ?? "").toLowerCase().includes(groupContactSearch.toLowerCase()),
   );
   const filteredMessages = messages.filter((message) =>
     `${message.body} ${message.attachment_name ?? ""}`.toLowerCase().includes(messageSearch.toLowerCase()),
@@ -2365,7 +2371,46 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         </form>
       </div>}
 
-      {showGroupModal && <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowGroupModal(false); }}><form className="groupModal" onSubmit={handleCreateGroup}><div className="modalHeader"><div><p className="panelEyebrow">NEW CONVERSATION</p><h2>Create Group</h2></div><button type="button" aria-label="Close" onClick={() => setShowGroupModal(false)}>×</button></div><label className="fieldLabel">Group name<input required maxLength={80} value={groupName} onChange={(event) => setGroupName(event.target.value)} placeholder="For example, Weekend Plans"/></label><p className="fieldLabel">Choose contacts <small>Select at least one person</small></p><div className="memberChoices">{contacts.map((contact) => <label className="memberChoice" key={contact.id}><input type="checkbox" checked={groupMemberIds.includes(contact.user_id)} onChange={(event) => setGroupMemberIds((current) => event.target.checked ? [...current, contact.user_id] : current.filter((id) => id !== contact.user_id))}/><Avatar name={contact.display_name} url={contact.avatar_url}/><span>{contact.display_name}</span></label>)}</div><button className="primaryButton modalSubmit" type="submit" disabled={savingGroup || !groupName.trim() || groupMemberIds.length === 0}>{savingGroup ? "Creating…" : "Create Group"}</button></form></div>}
+      {showGroupModal && <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowGroupModal(false); }}>
+        <form className="groupModal groupCreateModal" onSubmit={handleCreateGroup}>
+          <div className="modalHeader groupCreateHeader">
+            <div className="groupCreateHeading">
+              <span className="groupCreateIcon"><AppIcon name="group" size={23} /></span>
+              <div><p className="panelEyebrow">NEW CONVERSATION</p><h2>Create a group</h2><small>Bring your people together in one chat.</small></div>
+            </div>
+            <button type="button" aria-label="Close" onClick={() => setShowGroupModal(false)}>×</button>
+          </div>
+
+          <label className="fieldLabel groupNameField">Group name
+            <input required maxLength={80} value={groupName} onChange={(event) => setGroupName(event.target.value)} placeholder="For example, Weekend Plans" />
+          </label>
+
+          <div className="groupContactHeading">
+            <div><strong>Choose people</strong><small>Select who you want to add to this group.</small></div>
+            <span className="selectedCount">{groupMemberIds.length} selected</span>
+          </div>
+
+          <label className="groupContactSearch"><AppIcon name="search" size={17} /><input type="search" value={groupContactSearch} onChange={(event) => setGroupContactSearch(event.target.value)} placeholder="Search contacts" aria-label="Search contacts to add" /></label>
+
+          <div className="memberChoices groupCreateContacts">
+            {selectableGroupContacts.map((contact) => {
+              const isSelected = groupMemberIds.includes(contact.user_id);
+              return <label className={`memberChoice ${isSelected ? "memberChoiceSelected" : ""}`} key={contact.id}>
+                <input type="checkbox" checked={isSelected} onChange={(event) => setGroupMemberIds((current) => event.target.checked ? [...current, contact.user_id] : current.filter((id) => id !== contact.user_id))} />
+                <Avatar name={contact.display_name} url={contact.avatar_url} />
+                <span className="groupContactName">{contact.display_name}<small>{contact.username ? `@${contact.username}` : contact.phone_number}</small></span>
+                <span className="groupContactCheck" aria-hidden="true">✓</span>
+              </label>;
+            })}
+            {selectableGroupContacts.length === 0 && <p className="groupContactEmpty">{contacts.length === 0 ? "Add contacts first, then you can invite them here." : "No contacts match that search."}</p>}
+          </div>
+
+          <div className="groupCreateFooter">
+            <span>{groupMemberIds.length === 0 ? "Select at least one person to continue." : `${groupMemberIds.length} ${groupMemberIds.length === 1 ? "person" : "people"} will be added.`}</span>
+            <button className="primaryButton modalSubmit" type="submit" disabled={savingGroup || !groupName.trim() || groupMemberIds.length === 0}>{savingGroup ? "Creating…" : "Create group"}<span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </div>}
 
       {(notice || error) && (
         <div className={`toast ${error ? "toastError" : ""}`} role={error ? "alert" : "status"}>
