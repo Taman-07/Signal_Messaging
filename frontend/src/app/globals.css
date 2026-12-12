@@ -40,6 +40,105 @@ input {
     linear-gradient(145deg, #f8faff 0%, #f1f5f9 55%, #eef3f8 100%);
 }
 
+.landingShell {
+  min-height: 100svh;
+  padding: 36px 20px;
+  background: #fff;
+}
+
+.landingCard {
+  z-index: 1;
+  width: min(100%, 650px);
+  padding: clamp(30px, 6vw, 58px) clamp(20px, 6vw, 58px) 26px;
+  text-align: center;
+}
+
+.landingSignalMark {
+  width: clamp(92px, 15vw, 132px);
+  height: clamp(92px, 15vw, 132px);
+  margin: 0 auto 21px;
+}
+
+.landingSignalMark svg { width: 100%; height: 100%; overflow: visible; }
+.landingSignalMark path:first-child { fill: #2869ed; stroke: #2869ed; stroke-width: 2; stroke-linejoin: round; }
+.landingSignalMark .landingSignalDash { fill: none; stroke: #2869ed; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 8 6; }
+
+.landingEyebrow {
+  margin: 0 0 10px;
+  color: #2869ed;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .18em;
+}
+
+.landingCard h1 {
+  color: #11151c;
+  font-size: clamp(31px, 6vw, 42px);
+  letter-spacing: -.045em;
+}
+
+.landingTagline {
+  margin: 13px 0 30px;
+  color: #525c6a;
+  font-size: clamp(17px, 3vw, 21px);
+}
+
+.landingFeatures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 auto 36px;
+}
+
+.landingFeature { padding: 0 12px; }
+.landingFeature + .landingFeature { border-left: 1px solid #e4e9f0; }
+.landingFeature > span { display: inline-flex; height: 30px; align-items: center; justify-content: center; color: #182231; }
+.landingFeature svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+.landingFeature:last-child svg { fill: currentColor; stroke-width: 1.4; }
+.landingFeature p { margin: 8px 0 0; color: #313b48; font-size: 14px; line-height: 1.35; }
+
+.landingStart {
+  display: flex;
+  width: 100%;
+  min-height: 124px;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 24px;
+  border: 1px solid #dbe6ff;
+  border-radius: 22px;
+  background: linear-gradient(110deg, #eef4ff, #dfeaff);
+  color: #17202b;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.landingStart:hover { transform: translateY(-2px); border-color: #aac5ff; box-shadow: 0 14px 30px rgba(40, 105, 237, .12); }
+.landingStart:focus-visible { outline: 3px solid rgba(40, 105, 237, .4); outline-offset: 3px; }
+.landingDevices { position: relative; display: block; width: 145px; height: 78px; flex: 0 0 145px; }
+.landingLaptop { position: absolute; left: 8px; top: 3px; display: grid; width: 98px; height: 65px; place-items: center; border: 5px solid #273242; border-bottom-width: 8px; border-radius: 7px; background: #fff; box-shadow: 0 7px 0 -4px #7f8a99; }
+.landingLaptop::after { position: absolute; right: -10px; bottom: -14px; left: -10px; height: 7px; border-radius: 0 0 12px 12px; background: #8d98a6; content: ""; }
+.landingPhone { position: absolute; right: 7px; bottom: 0; display: grid; width: 39px; height: 66px; place-items: center; border: 4px solid #273242; border-radius: 8px; background: #fff; box-shadow: 0 4px 8px rgba(20, 35, 56, .16); }
+.landingMiniMark { display: grid; width: 26px; height: 26px; place-items: center; border: 2px dashed #fff; border-radius: 50%; background: #2869ed; color: white; font-size: 15px; font-weight: 700; }
+.landingPhone .landingMiniMark { width: 19px; height: 19px; font-size: 11px; }
+.landingStartCopy { display: flex; flex: 1; flex-direction: column; gap: 8px; }
+.landingStartCopy strong { color: #121a26; font-size: 16px; }
+.landingStartCopy > span { color: #364354; font-size: 14px; line-height: 1.5; }
+.landingArrow { color: #2869ed; font-size: 24px; font-weight: 600; }
+.landingFooter { margin: 24px 0 0; color: #8b96a4; font-size: 12px; }
+
+@media (max-width: 520px) {
+  .landingShell { padding: 18px 14px; }
+  .landingCard { padding: 20px 4px; }
+  .landingFeatures { margin-bottom: 28px; }
+  .landingFeature { padding: 0 7px; }
+  .landingFeature p { font-size: 12px; }
+  .landingStart { min-height: 108px; gap: 12px; padding: 14px; border-radius: 17px; }
+  .landingDevices { width: 86px; height: 62px; flex-basis: 86px; transform: scale(.72); transform-origin: left center; margin-right: -24px; }
+  .landingStartCopy strong { font-size: 14px; }
+  .landingStartCopy > span { font-size: 12px; }
+  .landingArrow { font-size: 19px; }
+}
+
 .glow {
   position: absolute;
   width: 310px;
@@ -62,6 +161,7 @@ input {
 }
 
 .authCard {
+  position: relative;
   z-index: 1;
   width: min(100%, 430px);
   padding: 42px 42px 28px;
@@ -69,6 +169,12 @@ input {
   border-radius: 24px;
   background: rgba(255, 255, 255, 0.94);
   box-shadow: 0 26px 80px rgba(40, 62, 91, 0.11), 0 3px 12px rgba(40, 62, 91, 0.04);
+}
+
+.authBackButton {
+  position: absolute;
+  top: 16px;
+  left: 16px;
 }
 
 .brandMark {

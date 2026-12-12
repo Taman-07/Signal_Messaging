@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Messenger from "./messenger";
 
-type Screen = "identifier" | "otp" | "profile" | "signed-in";
+type Screen = "welcome" | "identifier" | "otp" | "profile" | "signed-in";
 
 type User = {
   id: number;
@@ -54,7 +54,7 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 export default function HomePage() {
-  const [screen, setScreen] = useState<Screen>("identifier");
+  const [screen, setScreen] = useState<Screen>("welcome");
   const [identifier, setIdentifier] = useState("");
   const [otp, setOtp] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -171,7 +171,7 @@ export default function HomePage() {
       setError(requestError instanceof Error ? requestError.message : "Could not log out.");
     } finally {
       setUser(null);
-      setScreen("identifier");
+      setScreen("welcome");
       setIdentifier("");
       setOtp("");
       setBusy(false);
@@ -189,19 +189,70 @@ export default function HomePage() {
     return <Messenger user={user} onUserUpdate={setUser} onLogout={handleLogout} />;
   }
 
+  if (screen === "welcome") {
+    return (
+      <main className="pageShell landingShell">
+        <section className="landingCard" aria-labelledby="landing-title">
+          <div className="landingSignalMark" aria-hidden="true">
+            <svg viewBox="0 0 96 96" role="img">
+              <path d="M48 9c-21.5 0-39 16.3-39 36.4 0 7.1 2.2 13.8 6.1 19.4L10 83l19.5-5.1A41 41 0 0 0 48 81.8c21.5 0 39-16.3 39-36.4S69.5 9 48 9Z" />
+              <path className="landingSignalDash" d="M48 3c-25 0-45 18.9-45 42.4 0 8.2 2.5 15.8 7 22.3L4 89l26.1-6.8a47.4 47.4 0 0 0 17.9 3.5c25 0 45-18.9 45-42.3S73 3 48 3Z" />
+            </svg>
+          </div>
+          <p className="landingEyebrow">SIGNAL MESSENGER</p>
+          <h1 id="landing-title">Welcome to Signal</h1>
+          <p className="landingTagline">Say anything. No limits.</p>
+
+          <div className="landingFeatures" aria-label="Messaging features">
+            <div className="landingFeature">
+              <span aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></svg></span>
+              <p>Private<br />conversations</p>
+            </div>
+            <div className="landingFeature">
+              <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10.7 10.7 0 0 1 12 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.2 2.2-2.2 3.2M6.2 6.2C4.2 7.6 2.9 9.5 2.5 12c.7 2.1 2.5 4.5 5.4 5.9A9.8 9.8 0 0 0 12 19c1 0 1.9-.1 2.8-.4" /></svg></span>
+              <p>Privacy<br />focused</p>
+            </div>
+            <div className="landingFeature">
+              <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13.5 2 5 13h6l-.5 9L19 11h-6l.5-9Z" /></svg></span>
+              <p>Fast and<br />reliable</p>
+            </div>
+          </div>
+
+          <button className="landingStart" type="button" onClick={() => setScreen("identifier")}>
+            <span className="landingDevices" aria-hidden="true">
+              <span className="landingLaptop"><span className="landingMiniMark">s</span></span>
+              <span className="landingPhone"><span className="landingMiniMark">s</span></span>
+            </span>
+            <span className="landingStartCopy">
+              <strong>Get started</strong>
+              <span>Send your first message or add contacts to see your conversations here.</span>
+            </span>
+            <span className="landingArrow" aria-hidden="true">→</span>
+          </button>
+          <p className="landingFooter">A learning project inspired by Signal</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="pageShell">
       <div className="glow glowOne" aria-hidden="true" />
       <div className="glow glowTwo" aria-hidden="true" />
 
       <section className="authCard" aria-live="polite">
+        {screen === "identifier" && (
+          <button className="textButton authBackButton" type="button" onClick={() => setScreen("welcome")}>
+            ← Back
+          </button>
+        )}
         <div className="brandMark" aria-hidden="true">
           <span />
         </div>
         <p className="eyebrow">SIGNAL MESSENGER</p>
         <h1>{title}</h1>
         <p className="intro">
-          {screen === "identifier" && "Simple, secure messaging for everyone."}
+          {screen === "identifier" && "Simple, private messaging for everyone."}
           {screen === "otp" && `Enter the six-digit code for ${identifier}.`}
           {screen === "profile" && "Choose how your friends will see you."}
           {screen === "signed-in" && "Your demo account is ready. We’ll build your chats next."}
@@ -278,10 +329,6 @@ export default function HomePage() {
         {error && <p className="errorMessage" role="alert">{error}</p>}
         {notice && <p className="noticeMessage" role="status">{notice}</p>}
 
-        <div className="privacyNote">
-          <span aria-hidden="true">●</span>
-          Demo onboarding · OTP is mocked · No real SMS or encryption
-        </div>
       </section>
       <p className="pageFooter">A learning project inspired by Signal</p>
     </main>
