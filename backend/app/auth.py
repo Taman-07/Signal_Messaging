@@ -1,6 +1,7 @@
 """Mocked OTP onboarding and database-backed login sessions."""
 
 import hashlib
+import os
 import re
 import secrets
 from datetime import timedelta
@@ -27,6 +28,8 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 DEMO_OTP = "123456"
 COOKIE_NAME = "signal_session"
 SESSION_LENGTH_DAYS = 7
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+COOKIE_SAMESITE = "none" if COOKIE_SECURE else "lax"
 
 
 def normalize_identifier(identifier: str) -> str:
@@ -81,8 +84,8 @@ def create_session(db: Session, user: User, response: Response) -> None:
         value=token,
         max_age=SESSION_LENGTH_DAYS * 24 * 60 * 60,
         httponly=True,
-        secure=False,  # Local development uses HTTP; enable this when deployed with HTTPS.
-        samesite="lax",
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
         path="/",
     )
 
@@ -257,8 +260,8 @@ def logout(
     response.delete_cookie(
         key=COOKIE_NAME,
         httponly=True,
-        secure=False,
-        samesite="lax",
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
         path="/",
     )
     return {"message": "Logged out."}
