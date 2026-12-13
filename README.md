@@ -34,6 +34,7 @@ A Signal-inspired full-stack messaging application built for the **Secure Messag
 - Start one-to-one chats and create named groups.
 - View group members; admins can add contacts and remove non-admin members.
 - Right-click a conversation to clear its existing messages from your own view and remove it from your chat list; other participants' history is preserved.
+- You can delete the conversation too.
 
 ### Messaging and presence
 
