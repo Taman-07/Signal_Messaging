@@ -188,13 +188,15 @@ export default function HomePage() {
     }
   }
 
-  const title = {
-    identifier: "Message privately",
-    otp: "Check your code",
-    profile: "Create your profile",
-    "signed-in": `Hello, ${user?.display_name ?? "friend"}`,
-  }[screen];
-
+ const title =
+  screen === "identifier"
+    ? "Message privately"
+    : screen === "otp"
+      ? "Check your code"
+      : screen === "profile"
+        ? "Create your profile"
+        : "";
+        
   if (screen === "signed-in" && user) {
     return <Messenger user={user} onUserUpdate={setUser} onLogout={handleLogout} />;
   }

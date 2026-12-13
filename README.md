@@ -147,8 +147,9 @@ Run the seed command, then sign in with one of these usernames and the demo OTP 
 | Username | Display name | Phone number |
 |---|---|---|
 | `alice` | Alice Morgan | `+10000000001` |
-| `ben` | Ben Carter | `+10000000002` |
-| `chloe` | Chloe Kim | `+10000000003` |
+| `isha` | Isha | `+1234567890` |
+| `priya` | Priya | `+91 9000000001` |
+| `aarav` | Aarav Sharma | `+91 9000000002` |
 
 The same OTP is used for registration. The OTP is returned by the demo API and shown in the UI; it does not verify ownership of a real phone number.
 
