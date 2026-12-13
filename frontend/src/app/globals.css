@@ -3846,6 +3846,48 @@ html { scroll-behavior: smooth; }
   .marketingNav a, .marketingNav button { font-size: 15px; }
 }
 
+.demoCodeToggle {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 11px 13px;
+  border: 1px solid #dce8ff;
+  border-radius: 15px;
+  background: linear-gradient(110deg, #f6f9ff, #edf4ff);
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.demoCodeToggle:hover, .demoCodeToggleOn { border-color: #9fc2ff; background: linear-gradient(110deg, #edf4ff, #e5efff); box-shadow: 0 5px 14px rgba(54, 116, 218, .09); }
+.demoCodeToggleText { display: flex; flex-direction: column; gap: 4px; }
+.demoCodeToggleText strong { color: #263951; font-size: 13px; font-weight: 700; }
+.demoCodeToggleText small { color: #7d8da3; font-size: 11px; }
+.demoToggleControl { position: relative; display: block; width: 49px; height: 28px; flex: 0 0 49px; }
+.demoToggleControl input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: transparent; opacity: 0; clip-path: inset(50%); white-space: nowrap; }
+.demoToggleTrack { display: flex; width: 49px; height: 28px; align-items: center; padding: 3px; border-radius: 99px; background: #c7d2e2; transition: background .18s ease, box-shadow .18s ease; }
+.demoToggleTrack i { display: block; width: 22px; height: 22px; border-radius: 50%; background: white; box-shadow: 0 2px 5px rgba(25, 48, 82, .2); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+.demoCodeToggleOn .demoToggleTrack { background: linear-gradient(100deg, #69a8ff, #3478ed); }
+.demoCodeToggleOn .demoToggleTrack i { transform: translateX(21px); }
+.demoToggleControl input:focus-visible + .demoToggleTrack { outline: 3px solid rgba(52, 120, 237, .25); outline-offset: 3px; }
+.demoCodeReveal { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 12px; margin-top: -3px; padding: 10px 15px; border: 1px dashed #a9c7f7; border-radius: 14px; background: #fff; color: #60728d; font-size: 12px; animation: demoCodePop .18s ease-out; }
+.demoCodeReveal strong { color: #2467d5; font-size: 22px; font-weight: 800; letter-spacing: .22em; }
+@keyframes demoCodePop { from { transform: translateY(-4px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.footerBrand { font-size: 20px; }
+.footerAbout p { font-size: 15px; }
+.footerColumn strong { font-size: 17px; }
+.footerColumn a, .footerColumn button { font-size: 15px; }
+.footerBottom small { font-size: 13px; }
+@media (max-width: 600px) {
+  .footerBrand { font-size: 18px; }
+  .footerAbout p { font-size: 14px; }
+  .footerColumn strong { font-size: 15px; }
+  .footerColumn a, .footerColumn button { font-size: 14px; }
+  .footerBottom small { font-size: 12px; }
+}
+
 .heroPhoneScene { position: relative; min-height: 460px; overflow: visible; }
 .heroPhoneScene > .heroDevice {
   position: absolute;
@@ -3860,6 +3902,13 @@ html { scroll-behavior: smooth; }
 }
 .heroPhoneScene > .heroDeviceIphone { z-index: 2; left: 11%; transform: translateY(-50%) rotate(-5deg); }
 .heroPhoneScene > .heroDevicePixel { z-index: 1; right: 11%; height: 425px; transform: translateY(-50%) rotate(5deg); }
+.showcaseArt { width: min(100%, 460px); justify-self: end; aspect-ratio: 1.15; }
+.showcaseArt > img { object-fit: contain; }
+.featureArt img { object-fit: contain; }
+.privacyIllustration { overflow: hidden; border-radius: 20px; background: #cdaddc; }
+.privacyIllustration img { object-fit: contain; }
+.aboutPeople { background: transparent; }
+.aboutPeople img { object-fit: contain; }
 @media (max-width: 800px) {
   .heroPhoneScene { min-height: 395px; }
   .heroPhoneScene > .heroDevice { height: 380px; }

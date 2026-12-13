@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#77a4f4"/><stop offset="1" stop-color="#4d83e7"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#315da4" flood-opacity=".2"/></filter></defs>
-  <rect width="640" height="420" rx="28" fill="url(#bg)"/>
-  <circle cx="320" cy="208" r="140" stroke="#DDEAFF" stroke-width="2" stroke-dasharray="7 8" opacity=".8"/>
-  <g filter="url(#shadow)"><path d="M122 111c0-14 11-25 25-25h233c14 0 25 11 25 25v71c0 14-11 25-25 25H219l-42 34v-34h-30c-14 0-25-11-25-25v-71Z" fill="white"/><text x="150" y="139" fill="#34445C" font-family="Arial, sans-serif" font-size="17" font-weight="700">Hey, how are you?</text><text x="150" y="164" fill="#7B899D" font-family="Arial, sans-serif" font-size="13">Are we still meeting today?</text>
-  <path d="M258 246c0-15 12-27 27-27h225c15 0 27 12 27 27v69c0 15-12 27-27 27H361l-39 31v-31h-37c-15 0-27-12-27-27v-69Z" fill="#1766E9"/><text x="289" y="278" fill="white" font-family="Arial, sans-serif" font-size="17" font-weight="700">Yes! See you soon.</text><text x="289" y="301" fill="#DDEAFF" font-family="Arial, sans-serif" font-size="13">Looking forward to it!</text></g>
-  <g filter="url(#shadow)"><path d="M435 102a49 49 0 1 1 98 0v27h-98v-27Z" fill="#316FD6" stroke="white" stroke-width="9"/><rect x="421" y="122" width="126" height="107" rx="24" fill="white"/><rect x="435" y="137" width="98" height="78" rx="17" fill="#3477E8"/><path d="m459 177 15 15 35-38" stroke="white" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>

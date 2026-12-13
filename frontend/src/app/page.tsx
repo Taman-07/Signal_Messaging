@@ -72,7 +72,8 @@ export default function HomePage() {
   const [displayName, setDisplayName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [user, setUser] = useState<User | null>(null);
-  const [notice, setNotice] = useState("");
+  const [demoCode, setDemoCode] = useState("");
+  const [showDemoCode, setShowDemoCode] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -106,12 +107,12 @@ export default function HomePage() {
   async function handleRequestOtp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setNotice("");
     setBusy(true);
 
     try {
       const result = await postJson<OtpResponse>("/auth/request-otp", { identifier });
-      setNotice(`${result.message} Demo code: ${result.demo_otp}`);
+      setDemoCode(result.demo_otp);
+      setShowDemoCode(false);
       setScreen("otp");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not request a code.");
@@ -123,7 +124,6 @@ export default function HomePage() {
   async function handleVerifyOtp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setNotice("");
     setBusy(true);
 
     try {
@@ -146,7 +146,6 @@ export default function HomePage() {
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setNotice("");
     setBusy(true);
 
     try {
@@ -170,7 +169,6 @@ export default function HomePage() {
 
   async function handleLogout() {
     setError("");
-    setNotice("");
     setBusy(true);
 
     try {
@@ -214,7 +212,6 @@ export default function HomePage() {
             <a href="#help">Help</a>
             <a href="#features">Blog</a>
             <a href="#about">Our Mission</a>
-            <a href="#about">Give Now</a>
           </nav>
         </header>
 
@@ -251,39 +248,39 @@ export default function HomePage() {
             <a href="#privacy">Learn more about Signal encryption <span aria-hidden="true">↗</span></a>
           </div>
           <div className="showcaseArt" aria-hidden="true">
-            <img src="/illustrations/private-messages.svg" alt="" />
+            <img src="/illustrations/encryption-illustration.svg" alt="" />
           </div>
         </section>
 
         <section className="featureBand" aria-label="Signal Messenger features">
           <div className="featureGrid">
           <article className="featureCard">
-            <div className="featureArt" aria-hidden="true"><img src="/illustrations/share-anything.svg" alt="" /></div>
+            <div className="featureArt" aria-hidden="true"><img src="/illustrations/media.png" alt="" /></div>
             <h3>Say Anything</h3><p>Send text, share photos, and add emoji to your conversations.</p>
           </article>
           <article className="featureCard">
-            <div className="featureArt" aria-hidden="true"><img src="/illustrations/voice-video.svg" alt="" /></div>
+            <div className="featureArt" aria-hidden="true"><img src="/illustrations/calls.png" alt="" /></div>
             <h3>Speak Freely</h3><p>Call controls are shown in chats; live voice and video calls are not connected in this demo.</p>
           </article>
           <article className="featureCard">
-            <div className="featureArt" aria-hidden="true"><img src="/illustrations/stickers.svg" alt="" /></div>
+            <div className="featureArt" aria-hidden="true"><img src="/illustrations/stickers-reference.png" alt="" /></div>
             <h3>Make Privacy Stick</h3><p>Make conversations your own with emoji and profile details.</p>
           </article>
           <article className="featureCard">
-            <div className="featureArt" aria-hidden="true"><img src="/illustrations/group-chat.svg" alt="" /></div>
+            <div className="featureArt" aria-hidden="true"><img src="/illustrations/groups-reference.png" alt="" /></div>
             <h3>Get Together with Groups</h3><p>Start group conversations and manage their members in one place.</p>
           </article>
           </div>
         </section>
 
         <section className="privacySection" id="privacy">
-          <div className="privacyIllustration" aria-hidden="true"><img src="/illustrations/no-tracking.svg" alt="" /></div>
+          <div className="privacyIllustration" aria-hidden="true"><img src="/illustrations/no-ads.png" alt="" /></div>
           <div><p className="marketingKicker">YOUR CONVERSATIONS, YOUR SPACE</p><h2>No ads. No trackers.<br />No kidding.</h2><p>This independent learning project has no ads or tracking. Its encryption behavior is simulated for the assignment and is not suitable for sensitive conversations.</p><a href="#about">Learn about this project <span aria-hidden="true">→</span></a></div>
         </section>
 
         <section className="aboutSection" id="about">
           <div><p className="marketingKicker">BUILT FOR THIS PROJECT</p><h2>Free for Everyone</h2><p>Signal is an independent nonprofit. This learning project is free to run locally and is not an official Signal product.</p><button className="outlineCta" type="button" onClick={() => setScreen("identifier")}>Get Signal <span aria-hidden="true">→</span></button></div>
-          <div className="aboutPeople" aria-hidden="true"><img src="/illustrations/community.svg" alt="" /></div>
+          <div className="aboutPeople" aria-hidden="true"><img src="/illustrations/nonprofit.png" alt="" /></div>
         </section>
 
         <footer className="marketingFooter">
@@ -355,6 +352,28 @@ export default function HomePage() {
             <button className="primaryButton" type="submit" disabled={busy}>
               {busy ? "Checking…" : "Verify code"}
             </button>
+            <label className={`demoCodeToggle ${showDemoCode ? "demoCodeToggleOn" : ""}`}>
+              <span className="demoCodeToggleText">
+                <strong>Need a demo code? <span aria-hidden="true">💙</span></strong>
+                <small>Flip the little switch to peek</small>
+              </span>
+              <span className="demoToggleControl">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label="Show the demo verification code"
+                  checked={showDemoCode}
+                  onChange={(event) => setShowDemoCode(event.target.checked)}
+                />
+                <span className="demoToggleTrack" aria-hidden="true"><i /></span>
+              </span>
+            </label>
+            {showDemoCode && (
+              <div className="demoCodeReveal" role="status" aria-live="polite">
+                <span>Your demo code</span>
+                <strong>{demoCode}</strong>
+              </div>
+            )}
             <button className="textButton" type="button" onClick={() => setScreen("identifier")}>
               Use a different number or username
             </button>
@@ -389,8 +408,6 @@ export default function HomePage() {
         )}
 
         {error && <p className="errorMessage" role="alert">{error}</p>}
-        {notice && <p className="noticeMessage" role="status">{notice}</p>}
-
       </section>
       <p className="pageFooter">A learning project inspired by Signal</p>
     </main>

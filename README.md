@@ -51,6 +51,23 @@ A Signal-inspired full-stack messaging application built for the **Secure Messag
 - Use responsive chat, contacts, groups, profile, and settings views inspired by Signal.
 - Voice and video call controls are visible placeholders; they do not connect calls.
 
+### Optional assignment features
+
+The assignment lists these as optional enhancements. This table shows what this project currently provides:
+
+| Optional feature | Status | What is included |
+|---|---|---|
+| File attachments | Implemented | Send one JPG, JPEG, PNG, GIF, WebP, PDF, or TXT file per message, optionally with a caption. Maximum file size is 10 MB. |
+| Emoji | Implemented | Insert emoji in the message composer; emoji are sent as regular Unicode text. |
+| Dark mode | Implemented | Choose light or dark appearance in settings. |
+| Responsive layout | Implemented | Chat, contacts, groups, profile, and settings adapt to smaller screens. |
+| Message reactions | Not implemented | Messages cannot yet be reacted to with emoji. |
+| Reply or quoted messages | Not implemented | Messages cannot yet quote or reply to a specific earlier message. |
+| Disappearing messages | Not implemented | Messages do not automatically expire or delete after a timer. |
+| Keyboard shortcuts | Not implemented | No custom messaging shortcuts are currently provided. |
+
+These optional items are enhancements; the required messaging, contacts, groups, and account flows are documented above.
+
 ## Technology
 
 | Layer | Technology | What it does here |
