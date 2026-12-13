@@ -210,9 +210,12 @@ export default function HomePage() {
             <span>Signal</span>
           </a>
           <nav className="marketingNav" aria-label="Main navigation">
-            <a href="#features">Features</a>
-            <a href="#privacy">Privacy</a>
-            <a href="#about">About</a>
+            <button type="button" onClick={() => setScreen("identifier")}>Get Signal</button>
+            <a href="#help">Help</a>
+            <a href="#features">Blog</a>
+            <a href="#about">Developers</a>
+            <a href="#about">Our Mission</a>
+            <a href="#about">Give Now</a>
           </nav>
           <button className="marketingHeaderCta" type="button" onClick={() => setScreen("identifier")}>
             Get started <span aria-hidden="true">→</span>
@@ -223,42 +226,31 @@ export default function HomePage() {
           <div className="marketingHeroInner">
             <div className="marketingHeroCopy">
               <p className="marketingKicker">SIGNAL MESSENGER</p>
-              <h1>Speak freely.<br />Stay connected.</h1>
-              <p>Send a quick hello, share a moment, or bring your group together in one simple place.</p>
+              <h1>Speak Freely</h1>
+              <p>Say hello to a private messaging experience inspired by Signal, with the features you expect.</p>
               <button className="marketingHeroCta" type="button" onClick={() => setScreen("identifier")}>
-                Get started <span aria-hidden="true">→</span>
+                Get Signal <span aria-hidden="true">↓</span>
               </button>
-              <small>A messaging app project inspired by Signal.</small>
+              <small>Signal Messenger is an independent learning project.</small>
             </div>
-            <div className="heroPhoneScene" aria-label="Preview of a Signal Messenger conversation">
-              <div className="heroPhone heroPhoneBack">
-                <div className="phoneTop"><span /><b>Weekend Plans</b><span>•••</span></div>
-                <div className="phoneChat"><span className="chatBubble chatBubbleLeft">Are we still meeting today?</span><span className="chatBubble chatBubbleRight">Yes! See you soon 😊</span><span className="chatBubble chatBubbleLeft">Perfect! 🎉</span></div>
-                <div className="phoneInput">Message <span>↑</span></div>
-              </div>
-              <div className="heroPhone heroPhoneFront">
-                <div className="phoneTop"><span className="phoneAvatar">A</span><b>Aman</b><span>⌕</span></div>
-                <div className="phoneChat"><span className="chatBubble chatBubbleLeft">Hey, how are you?</span><span className="chatBubble chatBubbleRight">Doing great! ✨</span><span className="chatBubble chatBubbleLeft">Want to catch up later?</span><span className="chatBubble chatBubbleRight">Absolutely!</span></div>
-                <div className="phoneInput">Message <span>↑</span></div>
-              </div>
-              <span className="heroFloat heroFloatOne" aria-hidden="true">✦</span>
-              <span className="heroFloat heroFloatTwo" aria-hidden="true">✦</span>
+            <div className="heroPhoneScene">
+              <img src="/illustrations/hero-phones.png" alt="Two phones showing a Signal-style private chat" />
             </div>
           </div>
         </section>
 
         <section className="marketingIntro" id="features">
           <p className="marketingKicker">MADE FOR EVERYDAY CONVERSATIONS</p>
-          <h2>Why Signal Messenger?</h2>
-          <p>Everything you need to keep in touch, gathered in one friendly place.</p>
+          <h2>Why use Signal?</h2>
+          <p>Explore below to see the ideas behind a simple, powerful, private messenger.</p>
         </section>
 
         <section className="featureShowcase">
           <div className="showcaseCopy">
             <span className="showcaseIcon" aria-hidden="true"><SignalLogo className="showcaseSignalIcon" /></span>
-            <h2>Make space for private conversations</h2>
-            <p>Chat one to one or with a group. Your messages stay organized in conversations you can return to anytime.</p>
-            <a href="#privacy">Explore privacy <span aria-hidden="true">→</span></a>
+            <h2>Share Without Insecurity</h2>
+            <p>Privacy is central to Signal’s design. This learning project simulates encryption and is not suitable for sensitive conversations.</p>
+            <a href="#privacy">Learn more about this project <span aria-hidden="true">↗</span></a>
           </div>
           <div className="showcaseArt" aria-hidden="true">
             <img src="/illustrations/private-messages.svg" alt="" />
@@ -269,39 +261,39 @@ export default function HomePage() {
           <div className="featureGrid">
           <article className="featureCard">
             <div className="featureArt" aria-hidden="true"><img src="/illustrations/share-anything.svg" alt="" /></div>
-            <h3>Say anything</h3><p>Share messages, emoji, and attachments with your friends.</p>
+            <h3>Say Anything</h3><p>Send text, share photos, and add emoji to your conversations.</p>
           </article>
           <article className="featureCard">
             <div className="featureArt" aria-hidden="true"><img src="/illustrations/voice-video.svg" alt="" /></div>
-            <h3>Talk it out</h3><p>Use the call controls in your chat when you want to connect live.</p>
+            <h3>Speak Freely</h3><p>Call controls are shown in chats; live voice and video calls are not connected in this demo.</p>
           </article>
           <article className="featureCard">
             <div className="featureArt" aria-hidden="true"><img src="/illustrations/stickers.svg" alt="" /></div>
-            <h3>Make it yours</h3><p>Add a little personality with emoji and friendly profile details.</p>
+            <h3>Make Privacy Stick</h3><p>Make conversations your own with emoji and profile details.</p>
           </article>
           <article className="featureCard">
             <div className="featureArt" aria-hidden="true"><img src="/illustrations/group-chat.svg" alt="" /></div>
-            <h3>Get together</h3><p>Create group conversations and manage their members in one place.</p>
+            <h3>Get Together with Groups</h3><p>Start group conversations and manage their members in one place.</p>
           </article>
           </div>
         </section>
 
         <section className="privacySection" id="privacy">
           <div className="privacyIllustration" aria-hidden="true"><img src="/illustrations/no-tracking.svg" alt="" /></div>
-          <div><p className="marketingKicker">YOUR CONVERSATIONS, YOUR SPACE</p><h2>No ads. No trackers.<br />No kidding.</h2><p>Signal Messenger is a learning project inspired by Signal. It has no ads or tracking, and its security behavior is simulated for this assignment.</p><a href="#about">Learn about this project <span aria-hidden="true">→</span></a></div>
+          <div><p className="marketingKicker">YOUR CONVERSATIONS, YOUR SPACE</p><h2>No ads. No trackers.<br />No kidding.</h2><p>This independent learning project has no ads or tracking. Its encryption behavior is simulated for the assignment and is not suitable for sensitive conversations.</p><a href="#about">Learn about this project <span aria-hidden="true">→</span></a></div>
         </section>
 
         <section className="aboutSection" id="about">
-          <div><p className="marketingKicker">BUILT FOR THIS PROJECT</p><h2>Free to explore.<br />Made to bring people together.</h2><p>Try the demo, find contacts, start a chat, or create a group. Sign in to see your conversations.</p><button className="outlineCta" type="button" onClick={() => setScreen("identifier")}>Start messaging <span aria-hidden="true">→</span></button></div>
+          <div><p className="marketingKicker">BUILT FOR THIS PROJECT</p><h2>Free for Everyone</h2><p>Signal is an independent nonprofit. This learning project is free to run locally and is not an official Signal product.</p><button className="outlineCta" type="button" onClick={() => setScreen("identifier")}>Get Signal <span aria-hidden="true">→</span></button></div>
           <div className="aboutPeople" aria-hidden="true"><img src="/illustrations/community.svg" alt="" /></div>
         </section>
 
         <footer className="marketingFooter">
           <div className="footerColumns">
             <div className="footerAbout"><div className="footerBrand"><SignalLogo className="footerBrandIcon" /><span>Signal Messenger</span></div><p>A learning project inspired by Signal.</p></div>
-            <div className="footerColumn"><strong>Explore</strong><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#about">About this project</a></div>
-            <div className="footerColumn"><strong>Get started</strong><button type="button" onClick={() => setScreen("identifier")}>Create an account</button><a href="#features">View features</a></div>
-            <div className="footerColumn"><strong>Messaging</strong><a href="#features">Chats and groups</a><a href="#privacy">Privacy details</a></div>
+            <div className="footerColumn"><strong>Organization</strong><a href="#about">About</a><a href="#about">Our mission</a><a href="#about">Developers</a></div>
+            <div className="footerColumn"><strong>Download</strong><button type="button" onClick={() => setScreen("identifier")}>Get Signal</button><a href="#features">Features</a></div>
+            <div className="footerColumn" id="help"><strong>Help</strong><a href="#about">Support</a><a href="#privacy">Security</a><a href="#privacy">Privacy</a></div>
           </div>
           <div className="footerBottom"><SignalLogo className="footerBrandIcon" /><small>© 2026 Signal Messenger learning project</small></div>
         </footer>

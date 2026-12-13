@@ -3628,22 +3628,6 @@ html { scroll-behavior: smooth; }
 .marketingHeroCta:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(15,55,130,.24); }
 .marketingHeroCopy small { display: block; margin-top: 14px; color: rgba(255,255,255,.72); font-size: 11px; }
 .heroPhoneScene { position: relative; min-height: 385px; }
-.heroPhone { position: absolute; display: flex; width: 218px; height: 354px; flex-direction: column; overflow: hidden; border: 8px solid #162238; border-radius: 30px; background: #fbfcff; box-shadow: 0 24px 48px rgba(9,34,89,.32); color: #1c2b42; }
-.heroPhoneBack { top: 14px; left: 17%; transform: rotate(-8deg); }
-.heroPhoneFront { top: 34px; right: 14%; transform: rotate(7deg); }
-.phoneTop { display: flex; height: 54px; flex: 0 0 54px; align-items: center; gap: 8px; padding: 0 11px; border-bottom: 1px solid #e9edf4; background: #fff; font-size: 11px; }
-.phoneTop b { flex: 1; font-size: 11px; }
-.phoneTop > span:last-child { color: #8492a7; }
-.phoneAvatar { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; background: #e3edff; color: #2769ed; font-weight: 700; }
-.phoneChat { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 12px; padding: 19px 12px; background: radial-gradient(#e9eff8 1px, transparent 1px) 0 0 / 15px 15px, #f7f9fc; }
-.chatBubble { max-width: 88%; padding: 9px 10px; border-radius: 13px; font-size: 10px; line-height: 1.45; box-shadow: 0 2px 5px rgba(22,44,80,.06); }
-.chatBubbleLeft { align-self: flex-start; border: 1px solid #e5eaf2; border-bottom-left-radius: 4px; background: #fff; }
-.chatBubbleRight { align-self: flex-end; border: 1px solid #c8dcff; border-bottom-right-radius: 4px; background: #dce9ff; }
-.phoneInput { display: flex; height: 42px; flex: 0 0 42px; align-items: center; justify-content: space-between; margin: 8px; padding: 0 9px; border: 1px solid #e4e9f0; border-radius: 20px; color: #9aa5b3; font-size: 10px; }
-.phoneInput span { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: #2869ed; color: white; font-size: 15px; }
-.heroFloat { position: absolute; z-index: 2; color: #cfe0ff; text-shadow: 0 0 20px rgba(255,255,255,.6); }
-.heroFloatOne { top: 12px; right: 7%; font-size: 32px; }
-.heroFloatTwo { bottom: 28px; left: 5%; font-size: 21px; }
 .marketingIntro { padding: 74px 24px 28px; text-align: center; }
 .marketingIntro h2, .showcaseCopy h2, .privacySection h2, .aboutSection h2 { margin: 0; color: #14233a; font-size: clamp(27px, 4vw, 39px); font-weight: 740; letter-spacing: -.045em; line-height: 1.15; }
 .marketingIntro > p:last-child { margin: 13px auto 0; color: #59677a; font-size: 15px; }
@@ -3708,8 +3692,6 @@ html { scroll-behavior: smooth; }
 .marketingFooter > small { grid-column: 1 / -1; color: #8996a5; font-size: 10px; }
 @media (max-width: 800px) {
   .marketingHeroInner { min-height: 420px; gap: 12px; }
-  .heroPhone { width: 190px; height: 325px; }
-  .heroPhoneBack { left: 8%; }.heroPhoneFront { right: 7%; }
   .featureGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .featureShowcase { gap: 5%; }
 }
@@ -3722,7 +3704,6 @@ html { scroll-behavior: smooth; }
   .marketingHeroCopy { margin: auto; }.marketingHeroCopy h1 { font-size: clamp(42px, 12vw, 58px); text-align: center; }
   .marketingHeroCopy > p:not(.marketingKicker) { margin: 15px auto 20px; font-size: 14px; }.marketingHeroCopy small { margin-top: 10px; }
   .heroPhoneScene { width: 100%; max-width: 390px; min-height: 330px; margin: 0 auto; }
-  .heroPhone { width: 184px; height: 310px; border-width: 7px; border-radius: 27px; }.heroPhoneBack { top: 7px; left: 8%; }.heroPhoneFront { top: 24px; right: 8%; }
   .marketingIntro { padding: 54px 20px 18px; }.marketingIntro > p:last-child { font-size: 13px; line-height: 1.5; }
   .featureShowcase, .privacySection, .aboutSection { width: min(100% - 36px, 500px); grid-template-columns: 1fr; gap: 23px; margin-bottom: 40px; padding: 32px 0; }
   .featureShowcase { margin-top: 0; }.showcaseCopy { order: 0; }.showcaseArt { min-height: 240px; }
@@ -3793,4 +3774,52 @@ html { scroll-behavior: smooth; }
   .marketingBrand { font-size: 15px; }
   .featureBand .featureGrid { grid-template-columns: 1fr; }
   .featureArt { aspect-ratio: 1.8; }
+}
+
+/* Larger, heavier reference typography and the supplied realistic phone art. */
+.marketingNav { gap: clamp(14px, 2.4vw, 37px); }
+.marketingNav a, .marketingNav button { color: #26364d; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.marketingNav button { padding: 6px 0; border: 0; background: transparent; cursor: pointer; font-family: inherit; }
+.marketingNav a:hover, .marketingNav button:hover { color: #2869ed; }
+.marketingHeaderCta { font-size: 14px; font-weight: 750; }
+.marketingHero { background: #306cf0; }
+.marketingHeroCopy h1 { font-size: clamp(52px, 6.4vw, 82px); font-weight: 800; }
+.marketingHeroCopy > p:not(.marketingKicker) { font-size: 18px; }
+.marketingHeroCta { min-height: 50px; font-size: 15px; font-weight: 750; }
+.heroPhoneScene { display: flex; min-height: 430px; align-items: center; justify-content: center; }
+.heroPhoneScene > img { display: block; width: min(100%, 510px); height: 430px; object-fit: contain; filter: drop-shadow(0 23px 21px rgba(6,34,94,.2)); }
+.marketingIntro h2 { font-size: clamp(34px, 4.2vw, 46px); font-weight: 800; }
+.marketingIntro > p:last-child { font-size: 16px; font-weight: 500; }
+.marketingKicker { font-size: 13px; font-weight: 800; }
+.showcaseCopy h2, .privacySection h2, .aboutSection h2 { font-size: clamp(34px, 4vw, 45px); font-weight: 800; }
+.showcaseCopy p, .privacySection > div:last-child > p:not(.marketingKicker), .aboutSection > div:first-child > p:not(.marketingKicker) { font-size: 16px; line-height: 1.65; }
+.featureCard h3 { font-size: 21px; font-weight: 800; }
+.featureCard p { color: #4d5d73; font-size: 15px; line-height: 1.55; }
+.footerColumn strong { font-size: 14px; font-weight: 750; }
+.footerColumn a, .footerColumn button { font-size: 13px; }
+.footerAbout p { font-size: 13px; }
+@media (max-width: 800px) {
+  .marketingHeader { flex-wrap: wrap; gap: 8px 15px; padding-top: 10px; padding-bottom: 8px; }
+  .marketingNav { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; padding: 3px 0 5px; scrollbar-width: none; }
+  .marketingNav::-webkit-scrollbar { display: none; }
+  .marketingHeaderCta { margin-left: auto; }
+  .marketingHeroInner { min-height: 420px; }
+  .heroPhoneScene { min-height: 390px; }
+  .heroPhoneScene > img { height: 390px; }
+}
+@media (max-width: 600px) {
+  .marketingHeader { flex-wrap: wrap; gap: 5px 11px; }
+  .marketingNav { display: flex; order: 3; width: 100%; gap: 20px; }
+  .marketingNav a { display: inline; font-size: 13px; }
+  .marketingNav button { font-size: 13px; }
+  .marketingNav a:nth-child(3) { display: inline; }
+  .marketingHeroCopy h1 { font-size: clamp(46px, 12vw, 62px); }
+  .marketingHeroCopy > p:not(.marketingKicker) { font-size: 16px; }
+  .heroPhoneScene { min-height: 340px; }
+  .heroPhoneScene > img { height: 340px; }
+  .marketingIntro h2, .showcaseCopy h2, .privacySection h2, .aboutSection h2 { font-size: 32px; }
+  .marketingIntro > p:last-child { font-size: 14px; }
+  .showcaseCopy p, .privacySection > div:last-child > p:not(.marketingKicker), .aboutSection > div:first-child > p:not(.marketingKicker) { font-size: 14px; }
+  .featureCard h3 { font-size: 17px; }
+  .featureCard p { font-size: 12px; }
 }

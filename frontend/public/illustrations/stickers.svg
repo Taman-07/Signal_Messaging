@@ -2,6 +2,5 @@
   <rect width="420" height="250" rx="20" fill="#E7EFFD"/><circle cx="210" cy="124" r="90" fill="#D9E6FC"/>
   <g transform="rotate(-7 210 125)"><rect x="105" y="32" width="210" height="184" rx="19" fill="white" stroke="#C9D7EB" stroke-width="3"/>
   <g fill="#FFF5E8" stroke="#E8D7C0" stroke-width="2"><rect x="126" y="53" width="65" height="55" rx="14"/><rect x="203" y="53" width="65" height="55" rx="14"/><rect x="126" y="119" width="65" height="55" rx="14"/><rect x="203" y="119" width="65" height="55" rx="14"/><rect x="280" y="87" width="24" height="55" rx="12"/></g>
-  <g font-family="Arial, sans-serif" font-size="30" text-anchor="middle"><text x="158" y="91">😊</text><text x="235" y="91">🎉</text><text x="158" y="157">💙</text><text x="235" y="157">✨</text><text x="292" y="124" font-size="18">🌼</text></g></g>
-  <path d="m69 47 6 12 12 6-12 6-6 12-6-12-12-6 12-6 6-12Zm280 122 5 10 10 5-10 5-5 10-5-10-10-5 10-5 5-10Z" fill="#fff"/>
+  <g font-family="Arial, sans-serif" font-size="30" text-anchor="middle"><text x="158" y="91">😊</text><text x="235" y="91">🎉</text><text x="158" y="157">💙</text><text x="235" y="157">🌷</text><text x="292" y="124" font-size="18">🌼</text></g></g>
 </svg>

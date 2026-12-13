@@ -4,5 +4,4 @@
   <rect x="211" y="145" width="148" height="51" rx="16" fill="#3378EB"/><path d="M244 162v17m0-17 8 4m-8-4-8 4m29 13v-17m0 17 8-4m-8 4-8-4m29 4v-17m0 17 8-4m-8 4-8-4" stroke="white" stroke-width="3" stroke-linecap="round"/>
   <rect x="166" y="51" width="196" height="62" rx="17" fill="white" stroke="#CBD8EB" stroke-width="3"/><rect x="188" y="72" width="130" height="8" rx="4" fill="#CFD9E8"/><rect x="188" y="88" width="88" height="7" rx="3.5" fill="#E1E7F0"/>
   <rect x="74" y="169" width="104" height="43" rx="14" fill="#fff" stroke="#CBD8EB" stroke-width="3"/><path d="M105 190h44" stroke="#3075E6" stroke-width="7" stroke-linecap="round"/><path d="m97 186-6 4 6 4" stroke="#3075E6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m344 30 6 12 12 6-12 6-6 12-6-12-12-6 12-6 6-12Z" fill="#fff" opacity=".9"/>
 </svg>
