@@ -213,13 +213,9 @@ export default function HomePage() {
             <button type="button" onClick={() => setScreen("identifier")}>Get Signal</button>
             <a href="#help">Help</a>
             <a href="#features">Blog</a>
-            <a href="#about">Developers</a>
             <a href="#about">Our Mission</a>
             <a href="#about">Give Now</a>
           </nav>
-          <button className="marketingHeaderCta" type="button" onClick={() => setScreen("identifier")}>
-            Get started <span aria-hidden="true">→</span>
-          </button>
         </header>
 
         <section className="marketingHero" id="top">
@@ -227,14 +223,14 @@ export default function HomePage() {
             <div className="marketingHeroCopy">
               <p className="marketingKicker">SIGNAL MESSENGER</p>
               <h1>Speak Freely</h1>
-              <p>Say hello to a private messaging experience inspired by Signal, with the features you expect.</p>
+              <p>Say &quot;hello&quot; to a nonprofit messaging and calling experience focused on your privacy, combined with all the features you expect.</p>
               <button className="marketingHeroCta" type="button" onClick={() => setScreen("identifier")}>
-                Get Signal <span aria-hidden="true">↓</span>
+                Get Started <span aria-hidden="true">→</span>
               </button>
-              <small>Signal Messenger is an independent learning project.</small>
+              <small>This is an independent learning demo, not the Signal nonprofit. Live calls and Signal encryption are not implemented here.</small>
             </div>
             <div className="heroPhoneScene">
-              <img src="/illustrations/hero-phones.png" alt="Two phones showing a Signal-style private chat" />
+              <img src="/illustrations/hero-phones-transparent.png" alt="Two phones showing a Signal-style private chat" />
             </div>
           </div>
         </section>
@@ -242,15 +238,16 @@ export default function HomePage() {
         <section className="marketingIntro" id="features">
           <p className="marketingKicker">MADE FOR EVERYDAY CONVERSATIONS</p>
           <h2>Why use Signal?</h2>
-          <p>Explore below to see the ideas behind a simple, powerful, private messenger.</p>
+          <p>Explore below to see why Signal is a simple, powerful, and secure messenger.</p>
         </section>
 
         <section className="featureShowcase">
           <div className="showcaseCopy">
             <span className="showcaseIcon" aria-hidden="true"><SignalLogo className="showcaseSignalIcon" /></span>
             <h2>Share Without Insecurity</h2>
-            <p>Privacy is central to Signal’s design. This learning project simulates encryption and is not suitable for sensitive conversations.</p>
-            <a href="#privacy">Learn more about this project <span aria-hidden="true">↗</span></a>
+            <p>State-of-the-art end-to-end encryption (powered by the open source Signal Protocol) keeps your conversations secure. We can&apos;t read your messages or listen to your calls, and no one else can either.</p>
+            <small className="demoSecurityNote">This learning project simulates encryption; it does not implement the Signal Protocol.</small>
+            <a href="#privacy">Learn more about Signal encryption <span aria-hidden="true">↗</span></a>
           </div>
           <div className="showcaseArt" aria-hidden="true">
             <img src="/illustrations/private-messages.svg" alt="" />
@@ -291,7 +288,7 @@ export default function HomePage() {
         <footer className="marketingFooter">
           <div className="footerColumns">
             <div className="footerAbout"><div className="footerBrand"><SignalLogo className="footerBrandIcon" /><span>Signal Messenger</span></div><p>A learning project inspired by Signal.</p></div>
-            <div className="footerColumn"><strong>Organization</strong><a href="#about">About</a><a href="#about">Our mission</a><a href="#about">Developers</a></div>
+            <div className="footerColumn"><strong>Organization</strong><a href="#about">About</a><a href="#about">Our mission</a></div>
             <div className="footerColumn"><strong>Download</strong><button type="button" onClick={() => setScreen("identifier")}>Get Signal</button><a href="#features">Features</a></div>
             <div className="footerColumn" id="help"><strong>Help</strong><a href="#about">Support</a><a href="#privacy">Security</a><a href="#privacy">Privacy</a></div>
           </div>

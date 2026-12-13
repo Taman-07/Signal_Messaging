@@ -3627,6 +3627,7 @@ html { scroll-behavior: smooth; }
 .marketingHeroCta { min-height: 46px; padding: 0 20px; background: #fff; color: #1f5ed4; box-shadow: 0 8px 20px rgba(15,55,130,.18); }
 .marketingHeroCta:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(15,55,130,.24); }
 .marketingHeroCopy small { display: block; margin-top: 14px; color: rgba(255,255,255,.72); font-size: 11px; }
+.demoSecurityNote { display: block; margin: -4px 0 13px; color: #7b8799; font-size: 12px; line-height: 1.5; }
 .heroPhoneScene { position: relative; min-height: 385px; }
 .marketingIntro { padding: 74px 24px 28px; text-align: center; }
 .marketingIntro h2, .showcaseCopy h2, .privacySection h2, .aboutSection h2 { margin: 0; color: #14233a; font-size: clamp(27px, 4vw, 39px); font-weight: 740; letter-spacing: -.045em; line-height: 1.15; }
@@ -3822,4 +3823,25 @@ html { scroll-behavior: smooth; }
   .showcaseCopy p, .privacySection > div:last-child > p:not(.marketingKicker), .aboutSection > div:first-child > p:not(.marketingKicker) { font-size: 14px; }
   .featureCard h3 { font-size: 17px; }
   .featureCard p { font-size: 12px; }
+}
+
+.marketingHeader { min-height: 88px; }
+.marketingBrand { gap: 13px; font-size: 24px; }
+.marketingBrandIcon { width: 44px; height: 44px; flex-basis: 44px; }
+.marketingNav { gap: clamp(19px, 3vw, 48px); }
+.marketingNav a, .marketingNav button { font-size: 18px; font-weight: 750; }
+.marketingHeroCopy h1 { font-family: "Times New Roman", Times, serif; font-weight: 500; letter-spacing: -.025em; }
+.heroPhoneScene > img { background: transparent; filter: drop-shadow(0 22px 23px rgba(6,34,94,.25)); }
+@media (max-width: 800px) {
+  .marketingHeader { min-height: 76px; }
+  .marketingBrand { font-size: 21px; }
+  .marketingBrandIcon { width: 40px; height: 40px; flex-basis: 40px; }
+  .marketingNav a, .marketingNav button { font-size: 16px; }
+}
+@media (max-width: 600px) {
+  .marketingHeader { min-height: 0; }
+  .marketingBrand { font-size: 19px; }
+  .marketingBrandIcon { width: 36px; height: 36px; flex-basis: 36px; }
+  .marketingNav { gap: 18px; }
+  .marketingNav a, .marketingNav button { font-size: 15px; }
 }
