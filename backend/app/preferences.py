@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_db
-from app.models import ConversationHistoryClear, ConversationMember, Message, User, UserPreference
+from app.models import ConversationHistoryClear, ConversationMember, HiddenMessage, Message, User, UserPreference
 from app.realtime import publish_user_presence
 from app.schemas import PreferencesPublic, PreferencesUpdate, StorageSummary, UserPublic
 
@@ -81,10 +81,15 @@ def read_storage_summary(
         clear.conversation_id: clear.cleared_through_message_id
         for clear in db.query(ConversationHistoryClear).filter_by(user_id=current_user.id).all()
     }
+    hidden_message_ids = {
+        row.message_id
+        for row in db.query(HiddenMessage).filter_by(user_id=current_user.id).all()
+    }
     visible_messages = [
         message
         for message in messages
         if message.id > clear_markers.get(message.conversation_id, 0)
+        and message.id not in hidden_message_ids
     ]
     return StorageSummary(
         conversation_count=len(conversation_ids),
@@ -118,15 +123,17 @@ def export_account_data(
 
         history_clear = db.get(ConversationHistoryClear, (current_user.id, conversation.id))
         cleared_through_message_id = history_clear.cleared_through_message_id if history_clear else 0
-        messages = (
-            db.query(Message)
-            .filter(
-                Message.conversation_id == conversation.id,
-                Message.id > cleared_through_message_id,
-            )
-            .order_by(Message.created_at, Message.id)
-            .all()
+        hidden_message_ids = {
+            row.message_id
+            for row in db.query(HiddenMessage).filter_by(user_id=current_user.id).all()
+        }
+        messages_query = db.query(Message).filter(
+            Message.conversation_id == conversation.id,
+            Message.id > cleared_through_message_id,
         )
+        if hidden_message_ids:
+            messages_query = messages_query.filter(Message.id.notin_(hidden_message_ids))
+        messages = messages_query.order_by(Message.created_at, Message.id).all()
         chats.append(
             {
                 "conversation_id": conversation.id,

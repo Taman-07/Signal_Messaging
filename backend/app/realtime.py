@@ -370,3 +370,42 @@ async def publish_read_receipt(
             "message_ids": message_ids,
         },
     )
+
+
+async def publish_message_deleted(
+    db,
+    conversation_id: int,
+    message_id: int,
+    scope: str,
+    user_id: int,
+) -> None:
+    """Tell affected participants when a single message is deleted."""
+    event = {
+        "type": "message_deleted",
+        "scope": scope,
+        "conversation_id": conversation_id,
+        "message_id": message_id,
+    }
+    if scope == "everyone":
+        await manager.send_to_conversation(db, conversation_id, event)
+    else:
+        await manager.send_to_users({user_id}, event)
+
+
+async def publish_message_reaction(
+    db,
+    conversation_id: int,
+    message_id: int,
+    reactions: list[dict],
+) -> None:
+    """Broadcast updated emoji reactions for a message to all chat members."""
+    await manager.send_to_conversation(
+        db,
+        conversation_id,
+        {
+            "type": "message_reaction",
+            "conversation_id": conversation_id,
+            "message_id": message_id,
+            "reactions": reactions,
+        },
+    )

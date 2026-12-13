@@ -28,6 +28,82 @@ type OtpResponse = {
 const API_HOST = typeof window === "undefined" ? "localhost" : window.location.hostname;
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? `http://${API_HOST}:8000`;
 
+const DEFAULT_DEMO_ACCOUNTS: User[] = [
+  {
+    id: 1,
+    username: "aarav",
+    phone_number: "+919811042101",
+    display_name: "Aarav Sharma",
+    avatar_url: null,
+    about: "Engineering Lead · Bengaluru",
+  },
+  {
+    id: 2,
+    username: "ananya",
+    phone_number: "+919820154302",
+    display_name: "Ananya Iyer",
+    avatar_url: null,
+    about: "Product Manager · Mumbai",
+  },
+  {
+    id: 3,
+    username: "rohan",
+    phone_number: "+919845067803",
+    display_name: "Rohan Verma",
+    avatar_url: null,
+    about: "Backend Architect · Hyderabad",
+  },
+  {
+    id: 4,
+    username: "priya",
+    phone_number: "+919880234504",
+    display_name: "Priya Nair",
+    avatar_url: null,
+    about: "UI/UX Design Lead · Kochi",
+  },
+  {
+    id: 5,
+    username: "vikram",
+    phone_number: "+919810345605",
+    display_name: "Vikram Mehta",
+    avatar_url: null,
+    about: "DevOps & Cloud · Gurugram",
+  },
+  {
+    id: 6,
+    username: "meera",
+    phone_number: "+919823456706",
+    display_name: "Meera Kulkarni",
+    avatar_url: null,
+    about: "QA & Release Manager · Pune",
+  },
+];
+
+function demoInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function demoAvatarToneClass(name: string): string {
+  let hash = 0;
+  const normalized = name.trim().toLowerCase();
+  for (let index = 0; index < normalized.length; index += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(index)) % 8;
+  }
+  return `avatarTone${hash}`;
+}
+
+function formatPhoneDisplay(phone: string | null): string {
+  if (!phone) return "";
+  const match = phone.match(/^\+91(\d{5})(\d{5})$/);
+  if (match) return `+91 ${match[1]} ${match[2]}`;
+  return phone;
+}
+
 function SignalLogo({ className }: { className: string }) {
   return (
     <div className={className} aria-hidden="true">
@@ -74,8 +150,36 @@ export default function HomePage() {
   const [user, setUser] = useState<User | null>(null);
   const [demoCode, setDemoCode] = useState("");
   const [showDemoCode, setShowDemoCode] = useState(false);
+  const [demoAccounts, setDemoAccounts] = useState<User[]>(DEFAULT_DEMO_ACCOUNTS);
+  const [signingInId, setSigningInId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDemoAccounts() {
+      try {
+        const response = await fetch(`${API_URL}/auth/demo-accounts`, {
+          credentials: "include",
+        });
+        if (!response.ok) return;
+        const accounts = (await response.json()) as User[];
+        if (!cancelled && Array.isArray(accounts) && accounts.length > 0) {
+          setDemoAccounts(accounts);
+        }
+      } catch {
+        // Keep default seeded account list if backend is waking up.
+      }
+    }
+
+    if (screen === "identifier") {
+      void loadDemoAccounts();
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [screen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,6 +222,37 @@ export default function HomePage() {
       setError(requestError instanceof Error ? requestError.message : "Could not request a code.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleQuickSignIn(account: User) {
+    const quickIdentifier = account.username ?? account.phone_number ?? "";
+    if (!quickIdentifier) return;
+
+    setError("");
+    setBusy(true);
+    setSigningInId(account.id);
+
+    try {
+      const result = await postJson<AuthResponse>("/auth/verify-otp", {
+        identifier: quickIdentifier,
+        otp: "123456",
+      });
+
+      if (result.needs_registration) {
+        setIdentifier(result.identifier);
+        setOtp("123456");
+        setDisplayName(account.display_name);
+        setScreen("profile");
+      } else if (result.user) {
+        setUser(result.user);
+        setScreen("signed-in");
+      }
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not sign in with that demo account.");
+    } finally {
+      setBusy(false);
+      setSigningInId(null);
     }
   }
 
@@ -320,22 +455,64 @@ export default function HomePage() {
         </p>
 
         {screen === "identifier" && (
-          <form onSubmit={handleRequestOtp} className="formStack">
-            <label htmlFor="identifier">Phone number or username</label>
-            <input
-              id="identifier"
-              autoComplete="username tel"
-              placeholder="e.g. +1 000 000 0000 or alice"
-              value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
-              required
-              minLength={3}
-              maxLength={80}
-            />
-            <button className="primaryButton" type="submit" disabled={busy}>
-              {busy ? "Please wait…" : "Continue"}
-            </button>
-          </form>
+          <>
+            <form onSubmit={handleRequestOtp} className="formStack">
+              <label htmlFor="identifier">Phone number or username</label>
+              <input
+                id="identifier"
+                autoComplete="username tel"
+                placeholder="+91 98110 42101 or @aarav"
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                required
+                minLength={3}
+                maxLength={80}
+              />
+              <button className="primaryButton" type="submit" disabled={busy}>
+                {busy && signingInId === null ? "Please wait…" : "Continue"}
+              </button>
+            </form>
+
+            <div className="quickDemoSection">
+              <p className="quickDemoHeading">QUICK DEMO ACCOUNTS</p>
+              <div className="quickDemoList" role="list">
+                {demoAccounts.map((account, index) => {
+                  const accountSubtitle = [
+                    formatPhoneDisplay(account.phone_number),
+                    account.username ? `@${account.username}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const isSigningThis = signingInId === account.id;
+                  return (
+                    <button
+                      key={account.id}
+                      type="button"
+                      role="listitem"
+                      className="quickDemoRow"
+                      disabled={busy}
+                      onClick={() => handleQuickSignIn(account)}
+                    >
+                      <span
+                        className={`quickDemoAvatar ${demoAvatarToneClass(account.display_name)}`}
+                        aria-hidden="true"
+                      >
+                        {demoInitials(account.display_name)}
+                        {index < 3 && <span className="quickDemoOnlineDot" />}
+                      </span>
+                      <span className="quickDemoMeta">
+                        <strong>{account.display_name}</strong>
+                        <small>{accountSubtitle}</small>
+                      </span>
+                      <span className="quickDemoAction">
+                        {isSigningThis ? "Signing in…" : "Sign in"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
         )}
 
         {screen === "otp" && (

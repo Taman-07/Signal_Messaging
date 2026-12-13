@@ -27,9 +27,22 @@ type ContactItem = {
 type GroupMember = {
   user_id: number;
   username: string | null;
+  phone_number?: string | null;
   display_name: string;
   avatar_url: string | null;
+  about?: string | null;
   role: string;
+};
+
+type PeerProfile = {
+  user_id: number;
+  username: string | null;
+  phone_number: string | null;
+  display_name: string;
+  avatar_url: string | null;
+  about: string | null;
+  last_seen_at?: string | null;
+  is_contact: boolean;
 };
 
 type Conversation = {
@@ -57,6 +70,22 @@ type MessageSearchHit = {
   created_at: string;
 };
 
+type ReplyPreview = {
+  id: number;
+  sender_id: number;
+  sender_name: string;
+  body: string;
+  attachment_name?: string | null;
+  is_deleted?: boolean;
+};
+
+type MessageReactionSummary = {
+  emoji: string;
+  count: number;
+  user_ids: number[];
+  reacted_by_me?: boolean;
+};
+
 type ChatMessage = {
   id: number;
   conversation_id: number;
@@ -65,6 +94,9 @@ type ChatMessage = {
   body: string;
   created_at: string;
   status: string;
+  is_deleted?: boolean;
+  reply_to?: ReplyPreview | null;
+  reactions?: MessageReactionSummary[];
   attachment_name?: string | null;
   attachment_content_type?: string | null;
   attachment_size?: number | null;
@@ -195,6 +227,7 @@ function PreferenceSwitch({
 const API_HOST = typeof window === "undefined" ? "localhost" : window.location.hostname;
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? `http://${API_HOST}:8000`;
 const EMOJI_CHOICES = ["😀", "😂", "🥹", "😍", "😊", "😉", "😎", "😭", "❤️", "💙", "👍", "👎", "🙏", "👏", "🎉", "🔥", "✨", "💯", "🤔", "😴", "🙌", "🥰", "😅", "😮"];
+const QUICK_REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "🎉"];
 
 async function apiRequest<T>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown): Promise<T> {
   const options: RequestInit = { method, credentials: "include" };
@@ -255,13 +288,14 @@ const THEME_STORAGE_KEY = "signal-theme-preference";
 const EMOJI_ONLY_PATTERN = new RegExp("^[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]+$", "u");
 
 function isEmojiOnlyMessage(message: ChatMessage): boolean {
-  if (message.attachment_name || message.attachment_url) return false;
+  if (message.is_deleted || message.attachment_name || message.attachment_url) return false;
   const trimmed = message.body.trim();
   if (!trimmed || trimmed.length > 18) return false;
   return EMOJI_ONLY_PATTERN.test(trimmed);
 }
 
 function messagePreview(message: ChatMessage): string {
+  if (message.is_deleted) return "This message was deleted";
   return message.body || (message.attachment_name ? `📎 ${message.attachment_name}` : "Attachment");
 }
 
@@ -425,6 +459,12 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   const [savingGroup, setSavingGroup] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [replyingToMessage, setReplyingToMessage] = useState<ChatMessage | null>(null);
+  const [reactionPickerMessageId, setReactionPickerMessageId] = useState<number | null>(null);
+  const [deleteMessageTarget, setDeleteMessageTarget] = useState<ChatMessage | null>(null);
+  const [deletingMessage, setDeletingMessage] = useState(false);
+  const [peerProfile, setPeerProfile] = useState<PeerProfile | null>(null);
+  const [loadingPeerProfile, setLoadingPeerProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -674,6 +714,8 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           message_ids?: number[];
           message_id?: number;
           status?: string;
+          scope?: "me" | "everyone";
+          reactions?: MessageReactionSummary[];
         };
         try {
           event = JSON.parse(socketMessage.data) as typeof event;
@@ -897,6 +939,75 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
               });
             }
           }
+        } else if (event.type === "message_deleted" && event.conversation_id !== undefined && event.message_id !== undefined) {
+          const deletedConvId = event.conversation_id;
+          const deletedMsgId = event.message_id;
+          const deleteScope = event.scope ?? "me";
+          if (deleteScope === "everyone") {
+            const markDeleted = (msg: ChatMessage): ChatMessage => {
+              if (msg.id === deletedMsgId) {
+                return {
+                  ...msg,
+                  body: "",
+                  is_deleted: true,
+                  reactions: [],
+                  attachment_name: null,
+                  attachment_content_type: null,
+                  attachment_size: null,
+                  attachment_url: null,
+                };
+              }
+              if (msg.reply_to?.id === deletedMsgId) {
+                return {
+                  ...msg,
+                  reply_to: { ...msg.reply_to, body: "", attachment_name: null, is_deleted: true },
+                };
+              }
+              return msg;
+            };
+            setMessages((current) => current.map(markDeleted));
+            setMessagesByConversationId((current) => {
+              const existing = current[deletedConvId];
+              if (!existing) return current;
+              return { ...current, [deletedConvId]: existing.map(markDeleted) };
+            });
+          } else {
+            const removeOrMarkReply = (list: ChatMessage[]) =>
+              list
+                .filter((msg) => msg.id !== deletedMsgId)
+                .map((msg) => (
+                  msg.reply_to?.id === deletedMsgId
+                    ? { ...msg, reply_to: { ...msg.reply_to, body: "", attachment_name: null, is_deleted: true } }
+                    : msg
+                ));
+            setMessages((current) => removeOrMarkReply(current));
+            setMessagesByConversationId((current) => {
+              const existing = current[deletedConvId];
+              if (!existing) return current;
+              return { ...current, [deletedConvId]: removeOrMarkReply(existing) };
+            });
+          }
+          void apiRequest<Conversation[]>("/conversations", "GET")
+            .then((updated) => {
+              conversationsRef.current = updated;
+              setConversations(updated);
+            })
+            .catch(() => undefined);
+        } else if (event.type === "message_reaction" && event.conversation_id !== undefined && event.message_id !== undefined) {
+          const reactConvId = event.conversation_id;
+          const reactMsgId = event.message_id;
+          const normalizedReactions = (event.reactions ?? []).map((item) => ({
+            ...item,
+            reacted_by_me: item.user_ids.includes(user.id),
+          }));
+          const applyReactions = (msg: ChatMessage): ChatMessage =>
+            msg.id === reactMsgId ? { ...msg, reactions: normalizedReactions } : msg;
+          setMessages((current) => current.map(applyReactions));
+          setMessagesByConversationId((current) => {
+            const existing = current[reactConvId];
+            if (!existing) return current;
+            return { ...current, [reactConvId]: existing.map(applyReactions) };
+          });
         }
       };
 
@@ -944,6 +1055,10 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   useEffect(() => {
     setSelectedFile(null);
     setShowEmojiPicker(false);
+    setReplyingToMessage(null);
+    setReactionPickerMessageId(null);
+    setDeleteMessageTarget(null);
+    setPeerProfile(null);
     if (activeConversationId === null) {
       setMessages([]);
       return;
@@ -993,6 +1108,25 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
   }, [activeConversationId]);
 
   useEffect(() => {
+    if (reactionPickerMessageId === null) return;
+    const closeReactionPicker = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest("[data-reaction-popover]")) {
+        setReactionPickerMessageId(null);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setReactionPickerMessageId(null);
+    };
+    document.addEventListener("pointerdown", closeReactionPicker);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeReactionPicker);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [reactionPickerMessageId]);
+
+  useEffect(() => {
     if (pendingScrollMessageId !== null) {
       const targetElement = document.querySelector(`[data-message-id="${pendingScrollMessageId}"]`);
       if (targetElement) {
@@ -1033,6 +1167,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
 
     const messageBody = draft.trim();
     const fileToSend = selectedFile;
+    const replyTarget = replyingToMessage;
     const pendingMessageId = -Date.now();
     const pendingMessage: ChatMessage = {
       id: pendingMessageId,
@@ -1042,6 +1177,17 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       body: messageBody,
       created_at: new Date().toISOString(),
       status: "pending",
+      reply_to: replyTarget
+        ? {
+            id: replyTarget.id,
+            sender_id: replyTarget.sender_id,
+            sender_name: replyTarget.sender_name,
+            body: replyTarget.body,
+            attachment_name: replyTarget.attachment_name ?? null,
+            is_deleted: Boolean(replyTarget.is_deleted),
+          }
+        : null,
+      reactions: [],
       attachment_name: fileToSend?.name ?? null,
       attachment_content_type: fileToSend?.type ?? null,
       attachment_size: fileToSend?.size ?? null,
@@ -1055,6 +1201,9 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         const formData = new FormData();
         formData.append("file", fileToSend);
         formData.append("caption", messageBody);
+        if (replyTarget) {
+          formData.append("reply_to_message_id", String(replyTarget.id));
+        }
         const response = await fetch(`${API_URL}/conversations/${activeConversationId}/attachments`, {
           method: "POST",
           credentials: "include",
@@ -1071,7 +1220,10 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         sentMessage = await apiRequest<ChatMessage>(
           `/conversations/${activeConversationId}/messages`,
           "POST",
-          { body: messageBody },
+          {
+            body: messageBody,
+            reply_to_message_id: replyTarget?.id ?? null,
+          },
         );
       }
       setMessages((current) => current.map((message) =>
@@ -1086,6 +1238,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
       }));
       setDraft("");
       setSelectedFile(null);
+      setReplyingToMessage(null);
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
       sendLiveEvent({ type: "typing", conversation_id: activeConversationId, is_typing: false });
       setConversations((current) =>
@@ -1286,10 +1439,126 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
     }
   }
 
+  function handleReplyToMessage(message: ChatMessage) {
+    if (message.is_deleted || message.id < 0) return;
+    setReactionPickerMessageId(null);
+    setReplyingToMessage(message);
+    setTimeout(() => composerInputRef.current?.focus(), 0);
+  }
+
+  function jumpToQuotedMessage(messageId: number) {
+    setPendingScrollMessageId(messageId);
+  }
+
+  async function handleToggleReaction(message: ChatMessage, emoji: string) {
+    if (message.is_deleted || message.id < 0) return;
+    setReactionPickerMessageId(null);
+    setError("");
+    try {
+      const updatedReactions = await apiRequest<MessageReactionSummary[]>(
+        `/conversations/${message.conversation_id}/messages/${message.id}/reactions`,
+        "POST",
+        { emoji },
+      );
+      setMessages((current) =>
+        current.map((item) => (item.id === message.id ? { ...item, reactions: updatedReactions } : item)),
+      );
+      setMessagesByConversationId((current) => {
+        const existing = current[message.conversation_id];
+        if (!existing) return current;
+        return {
+          ...current,
+          [message.conversation_id]: existing.map((item) =>
+            item.id === message.id ? { ...item, reactions: updatedReactions } : item,
+          ),
+        };
+      });
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not update reaction.");
+    }
+  }
+
+  async function handleDeleteSingleMessage(message: ChatMessage, scope: "me" | "everyone") {
+    if (message.id < 0) return;
+    setDeletingMessage(true);
+    setError("");
+    try {
+      await apiRequest<{ message: string }>(
+        `/conversations/${message.conversation_id}/messages/${message.id}?scope=${scope}`,
+        "DELETE",
+      );
+      if (replyingToMessage?.id === message.id) {
+        setReplyingToMessage(null);
+      }
+      if (scope === "everyone") {
+        const markDeleted = (item: ChatMessage): ChatMessage => {
+          if (item.id === message.id) {
+            return {
+              ...item,
+              body: "",
+              is_deleted: true,
+              reactions: [],
+              attachment_name: null,
+              attachment_content_type: null,
+              attachment_size: null,
+              attachment_url: null,
+            };
+          }
+          if (item.reply_to?.id === message.id) {
+            return {
+              ...item,
+              reply_to: { ...item.reply_to, body: "", attachment_name: null, is_deleted: true },
+            };
+          }
+          return item;
+        };
+        setMessages((current) => current.map(markDeleted));
+        setMessagesByConversationId((current) => {
+          const existing = current[message.conversation_id];
+          if (!existing) return current;
+          return { ...current, [message.conversation_id]: existing.map(markDeleted) };
+        });
+      } else {
+        const removeMessage = (list: ChatMessage[]) =>
+          list
+            .filter((item) => item.id !== message.id)
+            .map((item) =>
+              item.reply_to?.id === message.id
+                ? { ...item, reply_to: { ...item.reply_to, body: "", attachment_name: null, is_deleted: true } }
+                : item,
+            );
+        setMessages((current) => removeMessage(current));
+        setMessagesByConversationId((current) => {
+          const existing = current[message.conversation_id];
+          if (!existing) return current;
+          return { ...current, [message.conversation_id]: removeMessage(existing) };
+        });
+      }
+      setDeleteMessageTarget(null);
+      const updatedConversations = await apiRequest<Conversation[]>("/conversations", "GET");
+      conversationsRef.current = updatedConversations;
+      setConversations(updatedConversations);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not delete that message.");
+    } finally {
+      setDeletingMessage(false);
+    }
+  }
+
   async function openConversationDetails() {
     if (!activeConversation) return;
     if (activeConversation.conversation_type !== "group") {
-      setNotice("Conversation details are available for groups in this demo.");
+      setShowConversationDetails(true);
+      setLoadingPeerProfile(true);
+      setPeerProfile(null);
+      try {
+        const profile = await apiRequest<PeerProfile>(`/conversations/${activeConversation.id}/profile`, "GET");
+        setPeerProfile(profile);
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : "Could not load profile.");
+      } finally {
+        setLoadingPeerProfile(false);
+      }
       return;
     }
     setGroupAddMemberIds([]);
@@ -2014,43 +2283,142 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                   <div className="historyDivider"><span>Today</span></div>
                   {filteredMessages.map((message) => {
                     const isMine = message.sender_id === user.id;
+                    const isDeleted = Boolean(message.is_deleted);
                     const emojiOnly = isEmojiOnlyMessage(message);
                     const effectiveStatus = resolveDeliveryStatus(message.status, networkIssue);
+                    const reactions = message.reactions ?? [];
+                    const showReactionPopover = reactionPickerMessageId === message.id;
                     return (
                       <div
-                        className={`messageLine ${isMine ? "messageLineMine" : ""} ${highlightedMessageId === message.id ? "messageLineHighlighted" : ""}`}
+                        className={`messageLine ${isMine ? "messageLineMine" : ""} ${highlightedMessageId === message.id ? "messageLineHighlighted" : ""} ${showReactionPopover ? "messageLinePopoverOpen" : ""}`}
                         key={message.id}
                         data-message-id={message.id}
                       >
                         {!isMine && activeConversation.conversation_type === "group" && (
                           <span className="messageSender">{message.sender_name}</span>
                         )}
-                        <div className={`messageBubble ${isMine ? "messageBubbleMine" : ""} ${emojiOnly ? "messageBubbleEmoji" : ""}`}>
-                          {message.attachment_url && message.attachment_content_type?.startsWith("image/") && (
-                            <a className="messageImageLink" href={`${API_URL}${message.attachment_url}`} target="_blank" rel="noreferrer">
-                              <img className="messageImage" src={`${API_URL}${message.attachment_url}`} alt={message.attachment_name ?? "Shared image"} loading="lazy" />
-                            </a>
+                        <div className="messageBubbleRow">
+                          {message.id > 0 && (
+                            <div className="messageActions" data-reaction-popover={showReactionPopover ? "true" : undefined}>
+                              {!isDeleted && (
+                                <button
+                                  type="button"
+                                  className="messageActionBtn"
+                                  title="React"
+                                  aria-label="React to message"
+                                  onClick={() => setReactionPickerMessageId((current) => current === message.id ? null : message.id)}
+                                >
+                                  ☺
+                                </button>
+                              )}
+                              {!isDeleted && (
+                                <button
+                                  type="button"
+                                  className="messageActionBtn"
+                                  title="Reply"
+                                  aria-label="Reply to message"
+                                  onClick={() => handleReplyToMessage(message)}
+                                >
+                                  ↩
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="messageActionBtn messageActionDeleteBtn"
+                                title="Delete message"
+                                aria-label="Delete message"
+                                onClick={() => {
+                                  setReactionPickerMessageId(null);
+                                  setDeleteMessageTarget(message);
+                                }}
+                              >
+                                <AppIcon name="trash" size={14} />
+                              </button>
+                              {showReactionPopover && !isDeleted && (
+                                <div className="reactionPopover" data-reaction-popover="true" role="group" aria-label="Choose a reaction">
+                                  {QUICK_REACTION_EMOJIS.map((emoji) => {
+                                    const active = reactions.some((r) => r.emoji === emoji && r.reacted_by_me);
+                                    return (
+                                      <button
+                                        key={emoji}
+                                        type="button"
+                                        className={`reactionChoiceBtn ${active ? "reactionChoiceBtnActive" : ""}`}
+                                        onClick={() => void handleToggleReaction(message, emoji)}
+                                      >
+                                        {emoji}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
                           )}
-                          {message.attachment_url && !message.attachment_content_type?.startsWith("image/") && (
-                            <a className="messageFile" href={`${API_URL}${message.attachment_url}`} target="_blank" rel="noreferrer">
-                              <span className="messageFileIcon" aria-hidden="true">▤</span>
-                              <span><strong>{message.attachment_name}</strong><small>{formatFileSize(message.attachment_size)}</small></span>
-                              <span className="messageFileDownload" aria-hidden="true">↓</span>
-                            </a>
-                          )}
-                          {message.attachment_name && !message.attachment_url && (
-                            <div className="messageFile messageFilePending"><span className="messageFileIcon" aria-hidden="true">▤</span><span><strong>{message.attachment_name}</strong><small>{message.status === "pending" ? "Sending attachment…" : formatFileSize(message.attachment_size)}</small></span></div>
-                          )}
-                          {message.body && <p>{message.body}</p>}
-                          <span className="messageMeta">
-                            <time>{formatTime(message.created_at)}</time>
-                            {isMine && (
-                              <span className={`messageTicks ${effectiveStatus === "read" ? "messageTicksRead" : ""}`} aria-label={effectiveStatus}>
-                                <MessageStatusIcon status={effectiveStatus} />
-                              </span>
+
+                          <div className={`messageBubble ${isMine ? "messageBubbleMine" : ""} ${emojiOnly ? "messageBubbleEmoji" : ""} ${isDeleted ? "messageBubbleDeleted" : ""}`}>
+                            {!isDeleted && message.reply_to && (
+                              <button
+                                type="button"
+                                className="messageReplyQuote"
+                                onClick={() => jumpToQuotedMessage(message.reply_to!.id)}
+                                title="Jump to quoted message"
+                              >
+                                <strong>{message.reply_to.sender_id === user.id ? "You" : message.reply_to.sender_name}</strong>
+                                <span>
+                                  {message.reply_to.is_deleted
+                                    ? "This message was deleted"
+                                    : message.reply_to.body || (message.reply_to.attachment_name ? `📎 ${message.reply_to.attachment_name}` : "Message")}
+                                </span>
+                              </button>
                             )}
-                          </span>
+                            {isDeleted ? (
+                              <p className="messageDeletedText"><span aria-hidden="true">⊘</span> This message was deleted</p>
+                            ) : (
+                              <>
+                                {message.attachment_url && message.attachment_content_type?.startsWith("image/") && (
+                                  <a className="messageImageLink" href={`${API_URL}${message.attachment_url}`} target="_blank" rel="noreferrer">
+                                    <img className="messageImage" src={`${API_URL}${message.attachment_url}`} alt={message.attachment_name ?? "Shared image"} loading="lazy" />
+                                  </a>
+                                )}
+                                {message.attachment_url && !message.attachment_content_type?.startsWith("image/") && (
+                                  <a className="messageFile" href={`${API_URL}${message.attachment_url}`} target="_blank" rel="noreferrer">
+                                    <span className="messageFileIcon" aria-hidden="true">▤</span>
+                                    <span><strong>{message.attachment_name}</strong><small>{formatFileSize(message.attachment_size)}</small></span>
+                                    <span className="messageFileDownload" aria-hidden="true">↓</span>
+                                  </a>
+                                )}
+                                {message.attachment_name && !message.attachment_url && (
+                                  <div className="messageFile messageFilePending"><span className="messageFileIcon" aria-hidden="true">▤</span><span><strong>{message.attachment_name}</strong><small>{message.status === "pending" ? "Sending attachment…" : formatFileSize(message.attachment_size)}</small></span></div>
+                                )}
+                                {message.body && <p>{message.body}</p>}
+                              </>
+                            )}
+                            <span className="messageMeta">
+                              <time>{formatTime(message.created_at)}</time>
+                              {isMine && !isDeleted && (
+                                <span className={`messageTicks ${effectiveStatus === "read" ? "messageTicksRead" : ""}`} aria-label={effectiveStatus}>
+                                  <MessageStatusIcon status={effectiveStatus} />
+                                </span>
+                              )}
+                            </span>
+                          </div>
                         </div>
+
+                        {!isDeleted && reactions.length > 0 && (
+                          <div className="messageReactions">
+                            {reactions.map((reaction) => (
+                              <button
+                                key={reaction.emoji}
+                                type="button"
+                                className={`reactionPill ${reaction.reacted_by_me ? "reactionPillMine" : ""}`}
+                                onClick={() => void handleToggleReaction(message, reaction.emoji)}
+                                title={reaction.reacted_by_me ? "Remove your reaction" : "React"}
+                              >
+                                <span>{reaction.emoji}</span>
+                                <small>{reaction.count}</small>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -2058,6 +2426,16 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
                 </div>
               )}
             </div>
+
+            {replyingToMessage && (
+              <div className="composerReplyBanner">
+                <div className="composerReplyCopy">
+                  <strong>Replying to {replyingToMessage.sender_id === user.id ? "yourself" : replyingToMessage.sender_name}</strong>
+                  <span>{replyingToMessage.body || (replyingToMessage.attachment_name ? `📎 ${replyingToMessage.attachment_name}` : "Message")}</span>
+                </div>
+                <button type="button" aria-label="Cancel reply" onClick={() => setReplyingToMessage(null)}>×</button>
+              </div>
+            )}
 
             <form className={`composer ${selectedFile ? "composerHasAttachment" : ""}`} onSubmit={handleSendMessage}>
               {selectedFile && <div className="selectedAttachment"><span>📎 {selectedFile.name} · {formatFileSize(selectedFile.size)}</span><button type="button" aria-label="Remove attachment" onClick={() => setSelectedFile(null)}>×</button></div>}
@@ -2124,7 +2502,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
         </div>
         <form className="addContactForm" onSubmit={handleAddContact}><input aria-label="Phone number or username" value={newContactIdentifier} onChange={(event) => setNewContactIdentifier(event.target.value)} placeholder="Add by phone number or username"/><button className="primaryButton" type="submit" disabled={savingContact || !newContactIdentifier.trim()}>{savingContact ? "Adding…" : "Add contact"}</button></form>
         <div className="pageSectionHeading"><h2>Contacts</h2><span>{filteredContacts.length}</span></div>
-        <div className="contactList">{filteredContacts.map((contact) => { const isOnline = onlineUserIds.includes(contact.user_id); return <div className="contactRow" key={contact.id}><Avatar name={contact.display_name} url={contact.avatar_url}/><div className="contactIdentity"><strong>{contact.display_name}</strong><small className={isOnline ? "onlineStatus" : ""}>{isOnline ? <><span className="onlineDot" aria-hidden="true"/>Online</> : contact.last_seen_at ? formatLastSeen(contact.last_seen_at) : "Offline"}</small></div><button className="primaryButton" type="button" onClick={() => void handleStartChat(contact)}>Start Chat</button></div>; })}{filteredContacts.length === 0 && <p className="listMessage">No contacts found. Add someone by phone number or username.</p>}</div>
+        <div className="contactList">{filteredContacts.map((contact) => { const isOnline = onlineUserIds.includes(contact.user_id); return <div className="contactRow" key={contact.id}><Avatar name={contact.display_name} url={contact.avatar_url}/><div className="contactIdentity"><strong>{contact.display_name}</strong><small className={isOnline ? "onlineStatus" : ""}>{isOnline ? <><span className="onlineDot" aria-hidden="true"/>Online{contact.about ? ` · ${contact.about}` : ""}</> : contact.about ? contact.about : contact.last_seen_at ? formatLastSeen(contact.last_seen_at) : "Offline"}</small></div><button className="primaryButton" type="button" onClick={() => void handleStartChat(contact)}>Start Chat</button></div>; })}{filteredContacts.length === 0 && <p className="listMessage">No contacts found. Add someone by phone number or username.</p>}</div>
       </section>}
 
       {activePage === "groups" && <section className="pageContent">
@@ -2368,7 +2746,7 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           <div className="groupMemberList">
             {loadingGroupMembers ? <p className="listMessage">Loading members…</p> : groupMembers.map((member) => <div className="groupMemberRow" key={member.user_id}>
               <Avatar name={member.display_name} url={member.avatar_url}/>
-              <span className="contactIdentity"><strong>{member.display_name}{member.user_id === user.id ? " (you)" : ""}</strong><small>{member.role === "admin" ? "Group admin" : member.username ? `@${member.username}` : "Member"}</small></span>
+              <span className="contactIdentity"><strong>{member.display_name}{member.user_id === user.id ? " (you)" : ""}</strong><small>{[member.role === "admin" ? "Group admin" : null, member.username ? `@${member.username}` : null, member.about].filter(Boolean).join(" · ") || "Member"}</small></span>
               {isGroupAdmin && member.role !== "admin" && <button className="removeMemberButton" type="button" disabled={removingMemberId === member.user_id} onClick={() => void handleRemoveGroupMember(member)}>{removingMemberId === member.user_id ? "Removing…" : "Remove"}</button>}
             </div>)}
           </div>
@@ -2380,6 +2758,128 @@ export default function Messenger({ user, onUserUpdate, onLogout }: MessengerPro
           {!isGroupAdmin && <p className="groupMemberNote">Only a group admin can add or remove members.</p>}
         </section>
       </div>}
+
+      {showConversationDetails && activeConversation?.conversation_type === "direct" && (
+        <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowConversationDetails(false); }}>
+          <section className="groupModal peerProfileModal" role="dialog" aria-modal="true" aria-labelledby="peerProfileTitle">
+            <div className="profileBanner">
+              <div className="profileBannerTop">
+                <p className="panelEyebrow">CONTACT PROFILE</p>
+                <button className="profileCloseButton" type="button" aria-label="Close profile" onClick={() => setShowConversationDetails(false)}>×</button>
+              </div>
+              <h2 id="peerProfileTitle">{peerProfile?.display_name ?? activeConversation.title}</h2>
+            </div>
+
+            {loadingPeerProfile ? (
+              <p className="listMessage">Loading profile…</p>
+            ) : peerProfile ? (
+              <div className="peerProfileBody">
+                <div className="profilePreviewCard">
+                  <div className="profilePreviewAvatarWrap">
+                    <Avatar name={peerProfile.display_name} url={peerProfile.avatar_url} />
+                    {onlineUserIds.includes(peerProfile.user_id) && <span className="profileOnlineBadge" aria-hidden="true" />}
+                  </div>
+                  <div className="profilePreviewText">
+                    <strong>{peerProfile.display_name}</strong>
+                    <span>{peerProfile.username ? `@${peerProfile.username}` : "Signal member"}</span>
+                    <small>
+                      {onlineUserIds.includes(peerProfile.user_id)
+                        ? "Online now"
+                        : peerProfile.last_seen_at
+                          ? formatLastSeen(peerProfile.last_seen_at)
+                          : "Offline"}
+                    </small>
+                  </div>
+                </div>
+
+                <div className="peerProfileFields">
+                  <div className="detailCard">
+                    <span>About</span>
+                    <strong>{peerProfile.about || "Private Signal messaging"}</strong>
+                  </div>
+                  <div className="detailCard">
+                    <span>Phone number</span>
+                    <strong>{peerProfile.phone_number || "Hidden"}</strong>
+                  </div>
+                  <div className="detailCard">
+                    <span>Groups in common ({commonGroups.length})</span>
+                    {commonGroups.length === 0 ? (
+                      <small>No groups in common yet.</small>
+                    ) : (
+                      <div className="peerCommonGroupList">
+                        {commonGroups.map((group) => (
+                          <button
+                            key={group.id}
+                            type="button"
+                            className="commonGroupChip"
+                            onClick={() => {
+                              setShowConversationDetails(false);
+                              setActiveConversationId(group.id);
+                              setNotice("");
+                            }}
+                          >
+                            <span>{group.title}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="listMessage">Could not load this profile.</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      {deleteMessageTarget && (
+        <div
+          className="confirmDialogBackdrop"
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingMessage) setDeleteMessageTarget(null); }}
+        >
+          <section className="confirmDialog deleteMessageDialog" role="alertdialog" aria-modal="true" aria-labelledby="deleteMessageTitle">
+            <button className="confirmDialogClose" type="button" aria-label="Cancel" disabled={deletingMessage} onClick={() => setDeleteMessageTarget(null)}>×</button>
+            <span className="confirmDialogIcon"><AppIcon name="trash" size={21} /></span>
+            <p className="confirmDialogEyebrow">DELETE MESSAGE</p>
+            <h2 id="deleteMessageTitle">Delete this message?</h2>
+            <p className="confirmDialogMessage">
+              {deleteMessageTarget.sender_id === user.id && !deleteMessageTarget.is_deleted
+                ? "Choose whether to remove this message only from your view or delete it for everyone in the conversation."
+                : "Remove this message from your view? Other people in the chat will still keep their copy."}
+            </p>
+            <div className="deleteMessageActions">
+              {deleteMessageTarget.sender_id === user.id && !deleteMessageTarget.is_deleted && (
+                <button
+                  className="confirmDestructiveButton"
+                  type="button"
+                  disabled={deletingMessage}
+                  onClick={() => void handleDeleteSingleMessage(deleteMessageTarget, "everyone")}
+                >
+                  {deletingMessage ? "Deleting…" : "Delete for everyone"}
+                </button>
+              )}
+              <button
+                className={deleteMessageTarget.sender_id === user.id && !deleteMessageTarget.is_deleted ? "secondaryButton deleteForMeBtn" : "confirmDestructiveButton"}
+                type="button"
+                disabled={deletingMessage}
+                onClick={() => void handleDeleteSingleMessage(deleteMessageTarget, "me")}
+              >
+                {deletingMessage ? "Deleting…" : "Delete for me"}
+              </button>
+              <button
+                className="confirmCancelButton"
+                type="button"
+                disabled={deletingMessage}
+                onClick={() => setDeleteMessageTarget(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {showProfileModal && <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowProfileModal(false); }}>
         <form className="groupModal profileModal profileModalModern" onSubmit={handleSaveProfile}>

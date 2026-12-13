@@ -18,7 +18,11 @@ from app.chat_schemas import (
     GroupConversationCreate,
     MessageCreate,
     MessagePublic,
+    MessageReactionSummary,
+    MessageReactionToggle,
     MessageSearchHit,
+    PeerProfilePublic,
+    ReplyPreviewPublic,
 )
 from app.models import (
     Conversation,
@@ -26,8 +30,10 @@ from app.models import (
     ConversationMember,
     Contact,
     HiddenConversation,
+    HiddenMessage,
     Message,
     MessageAttachment,
+    MessageReaction,
     MessageReceipt,
     User,
     UserPreference,
@@ -38,6 +44,8 @@ from app.realtime import (
     publish_conversation_hidden,
     publish_group_members_changed,
     publish_message,
+    publish_message_deleted,
+    publish_message_reaction,
     publish_read_receipt,
 )
 
@@ -62,8 +70,10 @@ def group_member_response(membership: ConversationMember) -> GroupMemberPublic:
     return GroupMemberPublic(
         user_id=person.id,
         username=person.username,
+        phone_number=person.phone_number,
         display_name=person.display_name,
         avatar_url=person.avatar_url,
+        about=person.about,
         role=membership.role,
     )
 
@@ -304,7 +314,100 @@ async def hide_conversation(
     return {"message": "Chat deleted from your list."}
 
 
-def message_response(message: Message, current_user_id: int) -> MessagePublic:
+def user_hidden_message_ids(db: Session, user_id: int) -> set[int]:
+    """Return single message IDs the user deleted for themselves."""
+    return {
+        row.message_id
+        for row in db.query(HiddenMessage).filter_by(user_id=user_id).all()
+    }
+
+
+def build_reaction_summaries(message: Message, current_user_id: int) -> list[MessageReactionSummary]:
+    """Group emoji reactions on one message while keeping a stable order."""
+    if message.deleted_for_everyone_at is not None:
+        return []
+    grouped: dict[str, list[int]] = {}
+    ordered_reactions = sorted(message.reactions, key=lambda r: (r.created_at, r.user_id))
+    for reaction in ordered_reactions:
+        grouped.setdefault(reaction.emoji, []).append(reaction.user_id)
+    return [
+        MessageReactionSummary(
+            emoji=emoji,
+            count=len(user_ids),
+            user_ids=user_ids,
+            reacted_by_me=current_user_id in user_ids,
+        )
+        for emoji, user_ids in grouped.items()
+    ]
+
+
+def validate_reply_target(
+    db: Session,
+    conversation_id: int,
+    user_id: int,
+    reply_to_message_id: int | None,
+) -> Message | None:
+    """Verify an optional reply target belongs to this chat and is visible to the sender."""
+    if reply_to_message_id is None:
+        return None
+    target = (
+        db.query(Message)
+        .filter_by(id=reply_to_message_id, conversation_id=conversation_id)
+        .first()
+    )
+    if target is None:
+        raise HTTPException(status_code=404, detail="The message you are replying to was not found.")
+    history_clear = db.get(ConversationHistoryClear, (user_id, conversation_id))
+    if history_clear is not None and target.id <= history_clear.cleared_through_message_id:
+        raise HTTPException(status_code=404, detail="The message you are replying to is not available.")
+    if db.get(HiddenMessage, (user_id, target.id)) is not None:
+        raise HTTPException(status_code=404, detail="The message you are replying to is not available.")
+    return target
+
+
+@router.get("/{conversation_id}/profile", response_model=PeerProfilePublic)
+def get_direct_peer_profile(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PeerProfilePublic:
+    """Return the other person's profile details for a direct conversation."""
+    membership = require_member(db, conversation_id, current_user.id)
+    conversation = membership.conversation
+    if conversation.conversation_type != "direct":
+        raise HTTPException(status_code=400, detail="Peer profiles are for direct conversations.")
+    other_member = next(
+        (member for member in conversation.members if member.user_id != current_user.id),
+        None,
+    )
+    if other_member is None:
+        raise HTTPException(status_code=404, detail="Conversation participant not found.")
+    person = other_member.user
+    peer_preferences = db.get(UserPreference, person.id)
+    can_show_last_seen = peer_preferences is None or peer_preferences.show_online_status
+    is_contact = (
+        db.query(Contact)
+        .filter_by(owner_id=current_user.id, contact_user_id=person.id)
+        .first()
+        is not None
+    )
+    return PeerProfilePublic(
+        user_id=person.id,
+        username=person.username,
+        phone_number=person.phone_number,
+        display_name=person.display_name,
+        avatar_url=person.avatar_url,
+        about=person.about,
+        last_seen_at=person.last_seen_at if can_show_last_seen else None,
+        is_contact=is_contact,
+    )
+
+
+def message_response(
+    message: Message,
+    current_user_id: int,
+    hidden_message_ids: set[int] | None = None,
+) -> MessagePublic:
     """Convert a database message into safe data for the frontend."""
     if message.sender_id != current_user_id:
         message_status = "received"
@@ -321,20 +424,43 @@ def message_response(message: Message, current_user_id: int) -> MessagePublic:
         else:
             message_status = "sent"
 
+    is_deleted = message.deleted_for_everyone_at is not None
+    reply_preview: ReplyPreviewPublic | None = None
+    if message.reply_to_message is not None:
+        parent = message.reply_to_message
+        parent_deleted = parent.deleted_for_everyone_at is not None or (
+            hidden_message_ids is not None and parent.id in hidden_message_ids
+        )
+        reply_preview = ReplyPreviewPublic(
+            id=parent.id,
+            sender_id=parent.sender_id,
+            sender_name=parent.sender.display_name,
+            body="" if parent_deleted else parent.body,
+            attachment_name=(
+                None
+                if parent_deleted or parent.attachment is None
+                else parent.attachment.file_name
+            ),
+            is_deleted=parent_deleted,
+        )
+
     return MessagePublic(
         id=message.id,
         conversation_id=message.conversation_id,
         sender_id=message.sender_id,
         sender_name=message.sender.display_name,
-        body=message.body,
+        body="" if is_deleted else message.body,
         created_at=message.created_at,
         status=message_status,
-        attachment_name=message.attachment.file_name if message.attachment else None,
-        attachment_content_type=message.attachment.content_type if message.attachment else None,
-        attachment_size=message.attachment.file_size if message.attachment else None,
+        is_deleted=is_deleted,
+        reply_to=reply_preview,
+        reactions=build_reaction_summaries(message, current_user_id),
+        attachment_name=None if is_deleted or not message.attachment else message.attachment.file_name,
+        attachment_content_type=None if is_deleted or not message.attachment else message.attachment.content_type,
+        attachment_size=None if is_deleted or not message.attachment else message.attachment.file_size,
         attachment_url=(
             f"/conversations/{message.conversation_id}/messages/{message.id}/attachment"
-            if message.attachment
+            if not is_deleted and message.attachment
             else None
         ),
     )
@@ -359,18 +485,21 @@ def list_conversations(
         clear.conversation_id: clear.cleared_through_message_id
         for clear in db.query(ConversationHistoryClear).filter_by(user_id=current_user.id).all()
     }
+    hidden_message_ids = user_hidden_message_ids(db, current_user.id)
     summaries: list[ConversationSummary] = []
 
     for membership in memberships:
         conversation = membership.conversation
         if conversation.id in hidden_conversation_ids:
             continue
+        last_message_query = db.query(Message).filter(
+            Message.conversation_id == conversation.id,
+            Message.id > history_clear_ids.get(conversation.id, 0),
+        )
+        if hidden_message_ids:
+            last_message_query = last_message_query.filter(Message.id.notin_(hidden_message_ids))
         last_message = (
-            db.query(Message)
-            .filter(
-                Message.conversation_id == conversation.id,
-                Message.id > history_clear_ids.get(conversation.id, 0),
-            )
+            last_message_query
             .order_by(Message.created_at.desc(), Message.id.desc())
             .first()
         )
@@ -389,12 +518,15 @@ def list_conversations(
         last_message_preview = None
         last_message_status = None
         if last_message is not None:
-            last_message_preview = last_message.body or (
-                f"📎 {last_message.attachment.file_name}"
-                if last_message.attachment is not None
-                else None
-            )
-            last_message_status = message_response(last_message, current_user.id).status
+            if last_message.deleted_for_everyone_at is not None:
+                last_message_preview = "This message was deleted"
+            else:
+                last_message_preview = last_message.body or (
+                    f"📎 {last_message.attachment.file_name}"
+                    if last_message.attachment is not None
+                    else None
+                )
+            last_message_status = message_response(last_message, current_user.id, hidden_message_ids).status
 
         peer_last_seen_at = None
         if conversation.conversation_type == "direct" and other_member is not None:
@@ -406,7 +538,10 @@ def list_conversations(
             Message.conversation_id == conversation.id,
             Message.sender_id != current_user.id,
             Message.id > history_clear_ids.get(conversation.id, 0),
+            Message.deleted_for_everyone_at.is_(None),
         )
+        if hidden_message_ids:
+            unread_query = unread_query.filter(Message.id.notin_(hidden_message_ids))
         if membership.last_read_message_id is not None:
             unread_query = unread_query.filter(Message.id > membership.last_read_message_id)
 
@@ -469,6 +604,7 @@ def search_messages(
         clear.conversation_id: clear.cleared_through_message_id
         for clear in db.query(ConversationHistoryClear).filter_by(user_id=current_user.id).all()
     }
+    hidden_message_ids = user_hidden_message_ids(db, current_user.id)
 
     conversation_meta: dict[int, tuple[str, str, str | None]] = {}
     for membership in memberships:
@@ -486,7 +622,7 @@ def search_messages(
         conversation_meta[conversation.id] = (title, conversation.conversation_type, avatar_url)
 
     pattern = f"%{query_text}%"
-    matching_messages = (
+    search_query = (
         db.query(Message)
         .outerjoin(MessageAttachment)
         .filter(
@@ -497,11 +633,17 @@ def search_messages(
                 )
                 for conversation_id in conversation_meta
             ]),
+            Message.deleted_for_everyone_at.is_(None),
             or_(
                 Message.body.ilike(pattern),
                 MessageAttachment.file_name.ilike(pattern),
             ),
         )
+    )
+    if hidden_message_ids:
+        search_query = search_query.filter(Message.id.notin_(hidden_message_ids))
+    matching_messages = (
+        search_query
         .order_by(Message.created_at.desc(), Message.id.desc())
         .limit(30)
         .all()
@@ -540,15 +682,14 @@ async def list_messages(
     membership = require_member(db, conversation_id, current_user.id)
     history_clear = db.get(ConversationHistoryClear, (current_user.id, conversation_id))
     cleared_through_message_id = history_clear.cleared_through_message_id if history_clear else 0
-    messages = (
-        db.query(Message)
-        .filter(
-            Message.conversation_id == conversation_id,
-            Message.id > cleared_through_message_id,
-        )
-        .order_by(Message.created_at, Message.id)
-        .all()
+    hidden_message_ids = user_hidden_message_ids(db, current_user.id)
+    message_query = db.query(Message).filter(
+        Message.conversation_id == conversation_id,
+        Message.id > cleared_through_message_id,
     )
+    if hidden_message_ids:
+        message_query = message_query.filter(Message.id.notin_(hidden_message_ids))
+    messages = message_query.order_by(Message.created_at, Message.id).all()
 
     read_message_ids: list[int] = []
     if messages:
@@ -573,7 +714,7 @@ async def list_messages(
                 message.id
                 for message in messages
                 if message.sender_id != current_user.id
-                and message_response(message, message.sender_id).status == "read"
+                and message_response(message, message.sender_id, hidden_message_ids).status == "read"
             ]
             await publish_read_receipt(
                 db,
@@ -582,7 +723,7 @@ async def list_messages(
                 read_message_ids,
             )
 
-    return [message_response(message, current_user.id) for message in messages]
+    return [message_response(message, current_user.id, hidden_message_ids) for message in messages]
 
 
 @router.post(
@@ -601,11 +742,13 @@ async def send_message(
     body = payload.body.strip()
     if not body:
         raise HTTPException(status_code=400, detail="Message cannot be blank.")
+    reply_target = validate_reply_target(db, conversation_id, current_user.id, payload.reply_to_message_id)
 
     conversation = membership.conversation
     message = Message(
         conversation_id=conversation_id,
         sender_id=current_user.id,
+        reply_to_message_id=reply_target.id if reply_target else None,
         body=body,
     )
     db.add(message)
@@ -635,11 +778,13 @@ async def send_attachment(
     conversation_id: int,
     file: UploadFile = File(...),
     caption: str = Form(default=""),
+    reply_to_message_id: int | None = Form(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> MessagePublic:
     """Save a small image or document as a normal, receipt-enabled chat message."""
     membership = require_member(db, conversation_id, current_user.id)
+    reply_target = validate_reply_target(db, conversation_id, current_user.id, reply_to_message_id)
     original_name = Path(file.filename or "attachment").name
     suffix = Path(original_name).suffix.lower()
     content_type = ALLOWED_ATTACHMENT_TYPES.get(suffix)
@@ -663,6 +808,7 @@ async def send_attachment(
         message = Message(
             conversation_id=conversation_id,
             sender_id=current_user.id,
+            reply_to_message_id=reply_target.id if reply_target else None,
             body=caption.strip(),
         )
         db.add(message)
@@ -695,6 +841,98 @@ async def send_attachment(
     return response.model_copy(update={"status": delivery_status})
 
 
+@router.delete("/{conversation_id}/messages/{message_id}")
+async def delete_single_message(
+    conversation_id: int,
+    message_id: int,
+    scope: str = Query(default="me", pattern="^(me|everyone)$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Delete one message either for the current user or for everyone in the chat."""
+    require_member(db, conversation_id, current_user.id)
+    message = (
+        db.query(Message)
+        .filter_by(id=message_id, conversation_id=conversation_id)
+        .first()
+    )
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found.")
+
+    if scope == "everyone":
+        if message.sender_id != current_user.id:
+            raise HTTPException(
+                status_code=403,
+                detail="You can only delete your own messages for everyone.",
+            )
+        if message.deleted_for_everyone_at is None:
+            if message.attachment is not None:
+                stored_path = UPLOAD_DIRECTORY / message.attachment.storage_key
+                stored_path.unlink(missing_ok=True)
+                db.delete(message.attachment)
+            db.query(MessageReaction).filter_by(message_id=message.id).delete(
+                synchronize_session=False
+            )
+            message.body = ""
+            message.deleted_for_everyone_at = utc_now()
+            db.commit()
+        await publish_message_deleted(db, conversation_id, message.id, "everyone", current_user.id)
+        return {"message": "Message deleted for everyone."}
+
+    if db.get(HiddenMessage, (current_user.id, message.id)) is None:
+        db.add(HiddenMessage(user_id=current_user.id, message_id=message.id))
+        db.commit()
+    await publish_message_deleted(db, conversation_id, message.id, "me", current_user.id)
+    return {"message": "Message deleted for you."}
+
+
+@router.post(
+    "/{conversation_id}/messages/{message_id}/reactions",
+    response_model=list[MessageReactionSummary],
+)
+async def toggle_message_reaction(
+    conversation_id: int,
+    message_id: int,
+    payload: MessageReactionToggle,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[MessageReactionSummary]:
+    """Add, change, or remove the current user's emoji reaction on a message."""
+    require_member(db, conversation_id, current_user.id)
+    emoji = payload.emoji.strip()
+    if not emoji:
+        raise HTTPException(status_code=400, detail="Choose an emoji reaction.")
+
+    message = (
+        db.query(Message)
+        .filter_by(id=message_id, conversation_id=conversation_id)
+        .first()
+    )
+    if message is None or message.deleted_for_everyone_at is not None:
+        raise HTTPException(status_code=404, detail="Message not found.")
+    if db.get(HiddenMessage, (current_user.id, message.id)) is not None:
+        raise HTTPException(status_code=404, detail="Message not found.")
+
+    existing = db.get(MessageReaction, (message.id, current_user.id))
+    if existing is not None and existing.emoji == emoji:
+        db.delete(existing)
+    elif existing is not None:
+        existing.emoji = emoji
+        existing.created_at = utc_now()
+    else:
+        db.add(MessageReaction(message_id=message.id, user_id=current_user.id, emoji=emoji))
+
+    db.commit()
+    db.refresh(message)
+
+    broadcast_reactions = [
+        {"emoji": item.emoji, "count": item.count, "user_ids": item.user_ids}
+        for item in build_reaction_summaries(message, current_user.id)
+    ]
+    await publish_message_reaction(db, conversation_id, message.id, broadcast_reactions)
+    return build_reaction_summaries(message, current_user.id)
+
+
 @router.get("/{conversation_id}/messages/{message_id}/attachment")
 def get_attachment(
     conversation_id: int,
@@ -707,12 +945,14 @@ def get_attachment(
     history_clear = db.get(ConversationHistoryClear, (current_user.id, conversation_id))
     if history_clear is not None and message_id <= history_clear.cleared_through_message_id:
         raise HTTPException(status_code=404, detail="Attachment not found.")
+    if db.get(HiddenMessage, (current_user.id, message_id)) is not None:
+        raise HTTPException(status_code=404, detail="Attachment not found.")
     message = (
         db.query(Message)
         .filter_by(id=message_id, conversation_id=conversation_id)
         .first()
     )
-    if message is None or message.attachment is None:
+    if message is None or message.deleted_for_everyone_at is not None or message.attachment is None:
         raise HTTPException(status_code=404, detail="Attachment not found.")
 
     attachment = message.attachment

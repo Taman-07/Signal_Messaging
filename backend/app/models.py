@@ -131,6 +131,16 @@ class HiddenConversation(Base):
     hidden_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class HiddenMessage(Base):
+    """A single message hidden from one user's view without deleting it for others."""
+
+    __tablename__ = "hidden_messages"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id"), primary_key=True)
+    hidden_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class ConversationHistoryClear(Base):
     """The newest old message hidden from one user's cleared chat history."""
 
@@ -172,12 +182,22 @@ class Message(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"))
     sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    reply_to_message_id: Mapped[int | None] = mapped_column(ForeignKey("messages.id"), nullable=True)
     body: Mapped[str] = mapped_column(Text)
+    deleted_for_everyone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
     sender: Mapped[User] = relationship(back_populates="sent_messages")
+    reply_to_message: Mapped[Message | None] = relationship(
+        remote_side=[id],
+        foreign_keys=[reply_to_message_id],
+    )
     receipts: Mapped[list[MessageReceipt]] = relationship(
+        back_populates="message",
+        cascade="all, delete-orphan",
+    )
+    reactions: Mapped[list[MessageReaction]] = relationship(
         back_populates="message",
         cascade="all, delete-orphan",
     )
@@ -186,6 +206,18 @@ class Message(Base):
         cascade="all, delete-orphan",
         uselist=False,
     )
+
+
+class MessageReaction(Base):
+    __tablename__ = "message_reactions"
+
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    emoji: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    message: Mapped[Message] = relationship(back_populates="reactions")
+    user: Mapped[User] = relationship()
 
 
 class MessageAttachment(Base):

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
@@ -27,3 +27,28 @@ SessionLocal = sessionmaker(
     autoflush=False,
     expire_on_commit=False,
 )
+
+
+def ensure_schema_columns(target_engine=None) -> None:
+    """Add new nullable columns to existing SQLite tables if they were created earlier."""
+    db_engine = target_engine or engine
+    with db_engine.begin() as connection:
+        tables = {
+            row[0]
+            for row in connection.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table'")
+            ).fetchall()
+        }
+        if "messages" in tables:
+            columns = {
+                row[1]
+                for row in connection.execute(text("PRAGMA table_info(messages)")).fetchall()
+            }
+            if "reply_to_message_id" not in columns:
+                connection.execute(
+                    text("ALTER TABLE messages ADD COLUMN reply_to_message_id INTEGER REFERENCES messages(id)")
+                )
+            if "deleted_for_everyone_at" not in columns:
+                connection.execute(
+                    text("ALTER TABLE messages ADD COLUMN deleted_for_everyone_at DATETIME")
+                )

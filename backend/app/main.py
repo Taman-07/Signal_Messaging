@@ -6,14 +6,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import models
 from app.auth import router as auth_router
 from app.chat import router as chat_router
-from app.database import engine
+from app.database import ensure_schema_columns, engine
 from app.contacts import router as contacts_router
 from app.realtime import router as realtime_router
 from app.preferences import router as preferences_router
+from app.seed import seed_database
 
 
 # Importing models registers their tables; create them when the backend starts.
 models.Base.metadata.create_all(bind=engine)
+ensure_schema_columns(engine)
+seed_database()
 
 app = FastAPI(title="Signal Messaging App API")
 

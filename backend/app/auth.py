@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models import AuthSession, User, utc_now
+from app.seed import DEMO_USERNAMES
 from app.schemas import (
     AuthResponse,
     OtpRequest,
@@ -42,6 +43,9 @@ def normalize_identifier(identifier: str) -> str:
         if len(digits) < 3:
             raise HTTPException(status_code=400, detail="Enter a valid phone number.")
         return f"+{digits}"
+
+    if value.startswith("@"):
+        value = value[1:].strip()
 
     if len(value) < 3:
         raise HTTPException(status_code=400, detail="Enter a username with at least 3 characters.")
@@ -114,6 +118,15 @@ def get_current_user(
     if user is None:
         raise HTTPException(status_code=401, detail="This session no longer has a user.")
     return user
+
+
+@router.get("/demo-accounts", response_model=list[UserPublic])
+def list_demo_accounts(db: Session = Depends(get_db)) -> list[UserPublic]:
+    """Return seeded demo accounts for one-click sign-in on the login screen."""
+    users = db.query(User).filter(User.username.in_(DEMO_USERNAMES)).all()
+    order = {username: index for index, username in enumerate(DEMO_USERNAMES)}
+    users.sort(key=lambda user: order.get(user.username or "", len(order)))
+    return [UserPublic.model_validate(user) for user in users]
 
 
 @router.post("/request-otp", response_model=OtpSentResponse)

@@ -3921,3 +3921,467 @@ html { scroll-behavior: smooth; }
   .heroPhoneScene > .heroDeviceIphone { left: 10%; }
   .heroPhoneScene > .heroDevicePixel { right: 10%; }
 }
+
+/* Quick demo accounts list on sign-in card */
+.quickDemoSection {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e6ecf3;
+}
+.quickDemoHeading {
+  margin: 0 0 12px;
+  color: #6b7a90;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.quickDemoList {
+  display: flex;
+  max-height: 224px;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+.quickDemoList::-webkit-scrollbar {
+  width: 6px;
+}
+.quickDemoList::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: #c7d1de;
+}
+.quickDemoList::-webkit-scrollbar-track {
+  background: transparent;
+}
+.quickDemoRow {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.quickDemoRow:hover:not(:disabled) {
+  border-color: #dce6f5;
+  background: #f5f8fd;
+}
+.quickDemoRow:focus-visible {
+  outline: 3px solid rgba(52, 120, 237, 0.24);
+  outline-offset: 2px;
+}
+.quickDemoRow:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+.quickDemoAvatar {
+  position: relative;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.quickDemoOnlineDot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #22c55e;
+}
+.quickDemoMeta {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.quickDemoMeta strong {
+  overflow: hidden;
+  color: #1a283b;
+  font-size: 14px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quickDemoMeta small {
+  overflow: hidden;
+  color: #6f7d91;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quickDemoAction {
+  flex: 0 0 auto;
+  color: #2c6bed;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Signal-style reply, emoji reactions, single-message delete, and peer profiles */
+.messageLinePopoverOpen {
+  position: relative;
+  z-index: 6;
+}
+.messageBubbleRow {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+}
+.messageLineMine .messageBubbleRow {
+  flex-direction: row;
+  justify-content: flex-end;
+}
+.messageLine:not(.messageLineMine) .messageBubbleRow {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+.messageActions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.messageLine:hover .messageActions,
+.messageLine:focus-within .messageActions,
+.messageLinePopoverOpen .messageActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.messageActionBtn {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid #e1e7ef;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #53647c;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(23, 41, 69, 0.08);
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.messageActionBtn:hover {
+  border-color: #c5d6f3;
+  background: #eff5ff;
+  color: #1f5fd6;
+}
+.messageActionDeleteBtn:hover {
+  border-color: #f3c6cc;
+  background: #fff1f3;
+  color: #c7374b;
+}
+.reactionPopover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 7px;
+  border: 1px solid #dce5f1;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(18, 35, 62, 0.18);
+  transform: translateX(-50%);
+}
+.reactionChoiceBtn {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  font-size: 19px;
+  transition: transform 110ms ease, background 110ms ease;
+}
+.reactionChoiceBtn:hover {
+  background: #edf4ff;
+  transform: scale(1.16);
+}
+.reactionChoiceBtnActive {
+  background: #dceafe;
+}
+
+.messageReplyQuote {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-left: 3px solid #2c6bed;
+  border-radius: 8px;
+  background: rgba(44, 107, 237, 0.09);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.messageReplyQuote strong {
+  color: #1f5fd6;
+  font-size: 12px;
+  font-weight: 700;
+}
+.messageReplyQuote span {
+  overflow: hidden;
+  color: #4d5d73;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.messageBubbleMine .messageReplyQuote {
+  border-left-color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.18);
+}
+.messageBubbleMine .messageReplyQuote strong {
+  color: #ffffff;
+}
+.messageBubbleMine .messageReplyQuote span {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.messageBubbleDeleted {
+  opacity: 0.86;
+}
+.messageDeletedText {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px !important;
+  font-style: italic;
+}
+
+.messageReactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.messageLineMine .messageReactions {
+  justify-content: flex-end;
+}
+.reactionPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #dde5f0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #273446;
+  cursor: pointer;
+  font-size: 13px;
+  box-shadow: 0 1px 3px rgba(23, 41, 69, 0.06);
+}
+.reactionPill:hover {
+  border-color: #b7cef4;
+  background: #f3f7ff;
+}
+.reactionPill small {
+  font-size: 11px;
+  font-weight: 700;
+}
+.reactionPillMine {
+  border-color: #8eb5f8;
+  background: #e8f1ff;
+  color: #1c57cc;
+}
+
+.composerReplyBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px max(22px, calc((100% - 760px) / 2));
+  border-top: 1px solid #e7ebf0;
+  background: #f7f9fc;
+}
+.composerReplyCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 3px solid #2c6bed;
+}
+.composerReplyCopy strong {
+  color: #1f5fd6;
+  font-size: 12px;
+  font-weight: 700;
+}
+.composerReplyCopy span {
+  overflow: hidden;
+  color: #566579;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composerReplyBanner button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #e6ecf4;
+  color: #4d5d73;
+  cursor: pointer;
+  font-size: 17px;
+}
+.composerReplyBanner button:hover {
+  background: #d7e1ee;
+}
+
+.peerProfileModal {
+  width: min(100%, 440px);
+  overflow: hidden;
+  padding: 0 0 24px;
+}
+.peerProfileBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 24px 0;
+}
+.peerProfileFields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.peerCommonGroupList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.deleteMessageActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+.deleteMessageActions button {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 11px;
+  font-weight: 600;
+}
+.deleteForMeBtn {
+  border: 1px solid #d8e1ec;
+  background: #f5f8fc;
+  color: #1f2f46;
+  cursor: pointer;
+}
+.deleteForMeBtn:hover {
+  background: #ebf1f8;
+}
+
+/* Dark theme overrides for reply, reactions, delete dialog, and peer profile */
+.themeDark .messageActionBtn {
+  border-color: #34343a;
+  background: #222226;
+  color: #c5c5d0;
+}
+.themeDark .messageActionBtn:hover {
+  border-color: #4d6ca8;
+  background: #273247;
+  color: #8db4ff;
+}
+.themeDark .messageActionDeleteBtn:hover {
+  border-color: #6a323b;
+  background: #3a2026;
+  color: #ff8e9c;
+}
+.themeDark .reactionPopover {
+  border-color: #34343b;
+  background: #222226;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+.themeDark .reactionChoiceBtn:hover {
+  background: #32323a;
+}
+.themeDark .reactionChoiceBtnActive {
+  background: #2c436e;
+}
+.themeDark .messageBubble:not(.messageBubbleMine) .messageReplyQuote {
+  border-left-color: #6b9cff;
+  background: rgba(107, 156, 255, 0.14);
+}
+.themeDark .messageBubble:not(.messageBubbleMine) .messageReplyQuote strong {
+  color: #8cb4ff;
+}
+.themeDark .messageBubble:not(.messageBubbleMine) .messageReplyQuote span {
+  color: #c8cad4;
+}
+.themeDark .reactionPill {
+  border-color: #34343b;
+  background: #232328;
+  color: #e4e4ec;
+}
+.themeDark .reactionPill:hover {
+  border-color: #4f5f7d;
+  background: #2b2e38;
+}
+.themeDark .reactionPillMine {
+  border-color: #5483d8;
+  background: #25385c;
+  color: #b7d2ff;
+}
+.themeDark .composerReplyBanner {
+  border-color: #252529;
+  background: #1a1a1e;
+}
+.themeDark .composerReplyCopy strong {
+  color: #7ea9ff;
+}
+.themeDark .composerReplyCopy span {
+  color: #b5b5c0;
+}
+.themeDark .composerReplyBanner button {
+  background: #2b2b32;
+  color: #d7d7e0;
+}
+.themeDark .deleteForMeBtn {
+  border-color: #34343b;
+  background: #242429;
+  color: #e9e9f0;
+}
+.themeDark .deleteForMeBtn:hover {
+  background: #2e2e35;
+}
+
+@media (hover: none) {
+  .messageActions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
