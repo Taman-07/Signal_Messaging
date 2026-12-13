@@ -230,7 +230,8 @@ export default function HomePage() {
               <small>This is an independent learning demo, not the Signal nonprofit. Live calls and Signal encryption are not implemented here.</small>
             </div>
             <div className="heroPhoneScene">
-              <img src="/illustrations/hero-phones-transparent.png" alt="Two phones showing a Signal-style private chat" />
+              <img className="heroDevice heroDeviceIphone" src="/illustrations/signal-iphone.png" alt="Signal group video call displayed on an iPhone" />
+              <img className="heroDevice heroDevicePixel" src="/illustrations/signal-pixel.png" alt="Signal conversation displayed on an Android phone" />
             </div>
           </div>
         </section>

@@ -3845,3 +3845,30 @@ html { scroll-behavior: smooth; }
   .marketingNav { gap: 18px; }
   .marketingNav a, .marketingNav button { font-size: 15px; }
 }
+
+.heroPhoneScene { position: relative; min-height: 460px; overflow: visible; }
+.heroPhoneScene > .heroDevice {
+  position: absolute;
+  top: 50%;
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 440px;
+  transform-origin: center;
+  object-fit: contain;
+  filter: drop-shadow(0 22px 23px rgba(6,34,94,.28));
+}
+.heroPhoneScene > .heroDeviceIphone { z-index: 2; left: 11%; transform: translateY(-50%) rotate(-5deg); }
+.heroPhoneScene > .heroDevicePixel { z-index: 1; right: 11%; height: 425px; transform: translateY(-50%) rotate(5deg); }
+@media (max-width: 800px) {
+  .heroPhoneScene { min-height: 395px; }
+  .heroPhoneScene > .heroDevice { height: 380px; }
+  .heroPhoneScene > .heroDevicePixel { height: 368px; }
+}
+@media (max-width: 600px) {
+  .heroPhoneScene { min-height: 340px; }
+  .heroPhoneScene > .heroDevice { height: 330px; }
+  .heroPhoneScene > .heroDevicePixel { height: 320px; }
+  .heroPhoneScene > .heroDeviceIphone { left: 10%; }
+  .heroPhoneScene > .heroDevicePixel { right: 10%; }
+}
