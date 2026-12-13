@@ -178,7 +178,7 @@ def authenticated_user_id(websocket: WebSocket) -> int | None:
 async def live_updates(websocket: WebSocket) -> None:
     """Send presence updates and safely forward typing events to chat members."""
     origin = websocket.headers.get("origin")
-    allowed_origins = {"http://localhost:3000", "http://127.0.0.1:3000"}
+    allowed_origins = {"http://localhost:3000", "http://127.0.0.1:3000", "https://signal-messaging-frontend.onrender.com"}
     if origin not in allowed_origins:
         await websocket.close(code=1008)
         return
